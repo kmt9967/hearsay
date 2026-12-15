@@ -34,16 +34,16 @@ await step('finds and talks to Odile', async () => {
 await step('opens every notebook page', async () => { for (const p of ['wire', 'jury', 'case', 'work', 'map']) { if ((await mode()) !== 'book') await page.keyboard.press('Tab'); await get((q) => { hearsay.book.page = q; hearsay.book.draw(); }, p); await page.waitForTimeout(350); await shot(`book-${p}`); const over = await get(() => document.querySelector('#page').scrollWidth - document.querySelector('#page').clientWidth); assert.ok(over < 2, `${p} is ${over}px too wide`); } await page.keyboard.press('Escape'); assert.equal(await mode(), 'play'); });
 await step('takes a job from the notebook and finishes it', async () => {
   await page.keyboard.press('Tab'); await get(() => { hearsay.book.page = 'work'; hearsay.book.draw(); }); await page.locator('#page .card:not(.n)', { hasText: 'Deliver' }).first().click(); assert.equal(await mode(), 'play');
-  await page.keyboard.press('t'); await until(() => hearsay.game.state.job?.stage === 'deliver' || !hearsay.auto, 90000); await page.waitForTimeout(300); if (await get(() => !hearsay.auto && !!hearsay.game.state.job)) await page.keyboard.press('t');
-  await until(() => !hearsay.game.state.job, 120000); return `jobs ${await get(() => hearsay.game.state.stats.jobs)}, money ${await get(() => hearsay.game.state.money)}`;
+  await page.keyboard.press('t'); await until(() => hearsay.game.state.job?.stage === 'deliver' || !hearsay.auto, 240000); await page.waitForTimeout(300); if (await get(() => !hearsay.auto && !!hearsay.game.state.job)) await page.keyboard.press('t');
+  await until(() => !hearsay.game.state.job, 240000); return `jobs ${await get(() => hearsay.game.state.stats.jobs)}, money ${await get(() => hearsay.game.state.money)}`;
 });
 await step('frame times on foot', async () => { await page.keyboard.down('w'); perf.walk = await frames(8000); await page.keyboard.up('w'); return JSON.stringify(perf.walk); });
 await step('drives the van', async () => {
   await get(() => { const s = hearsay.game.state, v = hearsay.game.car('van'); Object.assign(s.player, { x: v.x, z: v.z - 2.4 }); }); await page.waitForTimeout(400);
   const i = await get(() => hearsay.hud.list.findIndex((a) => a.id === 'car:van')); await page.keyboard.press(String(i + 1)); assert.equal(await get(() => hearsay.game.state.player.car), 'van');
-  await page.keyboard.down('w'); await page.waitForTimeout(1200); await shot('drive'); perf.drive = await frames(6000); await page.keyboard.up('w'); return JSON.stringify(perf.drive);
+  await page.keyboard.down('w'); await page.waitForTimeout(1200); perf.drive = await frames(6000); await page.keyboard.up('w'); await shot('drive'); return JSON.stringify(perf.drive);
 });
-await step('evening and night look right', async () => { await get(() => { const g = hearsay.game; g.state.player.car = null; g.state.player.x = 150; g.state.player.z = 171; g.state.t = 18.6 * 20; hearsay.input.yaw = 2.2; }); await page.waitForTimeout(1500); await shot('dusk'); await get(() => { hearsay.game.state.t = 22 * 20; }); await page.waitForTimeout(1500); await shot('night'); perf.night = await frames(5000); return JSON.stringify(perf.night); });
+await step('evening and night look right', async () => { await get(() => { const g = hearsay.game; g.state.player.car = null; g.state.player.x = 150; g.state.player.z = 171; g.state.t = 18.6 * 20; hearsay.input.yaw = 2.2; }); await page.waitForTimeout(1500); await shot('dusk'); await get(() => { hearsay.game.state.t = 22 * 20; }); await page.waitForTimeout(1500); perf.night = await frames(5000); await shot('night'); return JSON.stringify(perf.night); });
 await step('wardens give chase to a fitting description', async () => {
   await get(() => { const s = hearsay.game.state, w = s.npcs.w3, p = s.player; Object.assign(w, { inside: false, x: p.x + 9, z: p.z, path: null }); s.minds.w3.beliefs.fx = { kind: 'theft', sev: 3, good: false, conf: 1, t: s.t, src: 'pell', hops: 1, who: null, coat: p.coat, paint: null }; });
   await until(() => hearsay.game.exposure().chased, 5000); await page.waitForTimeout(350); await shot('chase');

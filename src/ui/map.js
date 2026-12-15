@@ -25,7 +25,7 @@ function arrow(c, x, z, a, r) { c.save(); c.translate(x, z); c.rotate(-a + Math.
 export const inSight = (game) => CAST.filter((p) => { const n = game.state.npcs[p.id], y = game.state.player; return !n.inside && !n.riding && dist(n, y) < 46 && sees(y, n); });
 
 export function drawMini(canvas, game, yaw, goal) {
-  const c = canvas.getContext('2d'), n = canvas.width, p = game.state.player, k = n / 110;   // 110 m across
+  const c = canvas.getContext('2d', { willReadFrequently: true }), n = canvas.width, p = game.state.player, k = n / 110;   // 110 m across
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#27476b'; c.fillRect(0, 0, n, n);
   c.translate(n / 2, n / 2); c.rotate(yaw - Math.PI); c.scale(k, k); c.translate(-p.x, -p.z);
   c.drawImage(drawing(), 0, 0, WIDTH, SHORE + 40);

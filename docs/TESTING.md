@@ -41,3 +41,18 @@ So doing nothing never wins, and playing the case can. No bot was stuck for long
 - **No human has playtested it yet.** Whether it is fun, clear and fairly paced is unknown until people play.
 - Firefox, Safari, macOS, Linux and gamepads.
 - Sound was checked only for running without errors, not by ear.
+
+## Pauses on the test laptop (0.7.0)
+
+Some browser runs showed pauses of one to several seconds. What was checked, with the tools in `tools/`:
+
+| Question | Result |
+|---|---|
+| Is our own code slow? | No. Drawing took at most 9 ms of our code's time during any pause (`pauses.mjs`, 300 s) |
+| Does an empty page without 3D pause too? | No: 0 pauses in 300 s, while the game beside it had 95 |
+| Does an almost empty 3D scene pause? | Yes: 3, 5 and 20 pauses in three runs of 55 s (`blame.mjs`) |
+| Does the game always pause? | No: 0, 10, 10 and 0 pauses in four runs of 55 to 60 s |
+
+So this laptop stalls on any full-screen 3D from time to time, and frame rates from it are only a rough guide. 0.7.0 gives the graphics chip less work. From five fixed viewpoints it draws 60,000 to 175,000 triangles including shadows, and 31,000 to 89,000 on the frames without a shadow refresh (`count.mjs`). It has not been measured on another computer.
+
+Sound levels were checked by software only (`listen.mjs`). Nobody has judged the voices by ear yet.

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILDINGS, DEPTH, DOORS, NODES, NX, NZ, PLACES, SHORE, WIDTH, blockRect } from '../core/city.js';
 import { Rng } from '../core/rng.js';
 import { Builder, color } from './builder.js';
+import { dress, life, signs, tree } from './dressing.js';
 import { facade, radial, seaMaterial, shared, skyMaterial } from './materials.js';
 
 const WALLS = {
@@ -76,8 +77,7 @@ function garden(b, rng) {
     const x = g.x0 + rng.range(2, 30), z = g.z0 + rng.range(2, 30), s = rng.range(.8, 1.25);
     if (Math.abs(x - g.x0 - 16) < 4 || Math.abs(z - g.z0 - 16) < 4) continue;
     const c = color(rng.pick(['#4d7350', '#5d8054', '#3f6650', '#b9803f']));
-    b.box(x - .2, 0, z - .2, x + .2, 2.4 * s, z + .2, '#5a4434');
-    for (const [r, y0, y1] of [[1.7, 1.8, 3.4], [1.35, 3.2, 4.6], [.8, 4.4, 5.6]]) b.box(x - r * s, y0 * s, z - r * s, x + r * s, y1 * s, z + r * s, c.clone().offsetHSL(0, 0, y0 * .012));
+    tree(b, x, z, s, c, rng);
   }
 }
 
@@ -86,6 +86,7 @@ function harbour(b, rng) {
     b.box(x - w, -.8, z, x + w, 1.3, z + l, c);
     b.box(x - w * .7, 1.3, z + l * .2, x + w * .7, burnt ? 2 : 1.3 + w, z + l * .65, burnt ? '#2b2624' : '#e6dfcf', { wall: burnt || w < 3 ? 0 : 1, seed: 33 });
     b.box(x - w * .15, 1.3, z + l * .35, x + w * .15, burnt ? 3.4 : 1.6 + w * 1.5, z + l * .42, burnt ? '#1d1a1a' : '#b5543c');
+    if (!burnt && w < 3) { b.box(x - .07, 1.3, z + l * .7, x + .07, 7.4, z + l * .7 + .14, '#5b4636'); b.box(x - .05, 2.5, z + l * .15, x + .05, 2.6, z + l * .7, '#5b4636'); b.box(x - .12, 2.6, z + l * .18, x + .12, 2.95, z + l * .68, '#d8cfb8'); }
   };
   for (const id of ['wreck', 'ferry']) {
     const r = blockRect(...PLACES[id].at), d = DOORS[id];
@@ -130,15 +131,16 @@ const KEYS = [
 
 export function buildWorld(scene) {
   const b = new Builder(), rng = new Rng(99);
-  streets(b); houses(b, rng); market(b); garden(b, rng); harbour(b, rng);
-  const town = new THREE.Mesh(b.geometry(), facade()); town.castShadow = town.receiveShadow = true;
+  streets(b); houses(b, rng); market(b); garden(b, rng); harbour(b, rng); dress(b, new Rng(7));
+  const town = new THREE.Group(), walls = facade();
+  for (const g of b.pieces(66)) { const m = new THREE.Mesh(g, walls); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; town.add(m); }
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 700, 60, 46).rotateX(-Math.PI / 2).translate(WIDTH / 2, -1.1, SHORE + 349), seaMaterial());
   const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 24, 12), skyMaterial());
-  const lampLight = lamps(scene), hemi = new THREE.HemisphereLight('#fff', '#556', 1), sun = new THREE.DirectionalLight('#fff', 2);
+  const lampLight = lamps(scene), alive = life(scene, new Rng(8)), hemi = new THREE.HemisphereLight('#fff', '#556', 1), sun = new THREE.DirectionalLight('#fff', 2);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0012; sun.shadow.normalBias = .06;
   Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 190 });
   scene.fog = new THREE.Fog('#8aa', 70, 330);
-  scene.add(town, sea, sky, hemi, sun, sun.target);
+  scene.add(town, sea, sky, hemi, sun, sun.target); signs(scene);
   const top = new THREE.Color(), low = new THREE.Color(), white = color('#ffffff');
 
   return {
@@ -152,7 +154,7 @@ export function buildWorld(scene) {
       sun.color.lerpColors(A.s, B.s, f); sun.intensity = mix('i');
       hemi.color.copy(top).lerp(low, .4).lerp(white, .45); hemi.groundColor.copy(low).multiplyScalar(.5); hemi.intensity = mix('m') * 1.5;
       const n = hour < 5 || hour > 20.5 ? 1 : hour < 7 ? 1 - (hour - 5) / 2 : hour > 17.8 ? (hour - 17.8) / 2.7 : 0;
-      shared.uNight.value = n; shared.uTime.value = t; lampLight(n);
+      shared.uNight.value = n; shared.uTime.value = t; lampLight(n); alive(t, low, n);
       const day = hour > 5.5 && hour < 20.5, q = day ? (hour - 5.5) / 15 : ((hour + 3.5) % 24) / 9, a = Math.PI * (.1 + .8 * q);
       const sx = Math.round(focus.x / 2) * 2, sz = Math.round(focus.z / 2) * 2;
       sun.target.position.set(sx, 0, sz); sun.position.set(sx + Math.cos(a) * 75, 32 + Math.sin(a) * 55, sz + 42);

@@ -18,7 +18,7 @@ export class Hud {
     box.append(e); while (box.children.length > 4) box.firstChild.remove();
     setTimeout(() => { e.classList.add('gone'); setTimeout(() => e.remove(), 400); }, 2600 + text.length * 48);
   }
-  say(id, text, mood = '', sec = 3.6) { this.bubbles.set(id, { text, mood, until: performance.now() + sec * 1000 }); }
+  say(id, text, mood = '', sec = 3.6) { this.bubbles.set(id, { text, mood, until: performance.now() + sec * 1000 }); const g = this.app.game.state; this.app.sound.voice(id, text, 0.8 * (1 - dist(g.npcs[id], g.player) / 26)); }
 
   /** Turns what happened in the simulation into words, speech and sound. */
   hear(e) {
@@ -31,14 +31,14 @@ export class Hud {
     } else if (e.type === 'gossip') {
       const d = close(e.a); if (d > 30) return;
       const b = e.said?.belief, near = d < 10, fire = Math.abs(e.shift) > 0.015;
-      if (d < 14) sound.play('murmur', 1 - d / 16);
+      if (!near && d < 14) sound.play('murmur', 1 - d / 16);
       if (!near) return this.say(e.a, '...', '', 2.4);
       if (b) this.say(e.a, b.who === 'player' ? `You know who ${KINDS[b.kind].text}? Them.` : `Someone in a ${b.paint ? `${b.paint} car` : `${b.coat} coat`} ${KINDS[b.kind].text}.`, b.good ? 'good' : 'bad');
       else if (fire) this.say(e.a, e.shift > 0 ? 'It was the newcomer. Everyone says so.' : `I am not so sure about the fire. I think of ${first(blame(s, e.a).top) === 'you' ? 'someone else' : first(blame(s, e.a).top)}.`, e.shift > 0 ? 'bad' : 'good');
       else this.say(e.a, 'Cold one today.', '', 2.4);
     } else if (e.type === 'report' && close(e.id) < 34) { this.say(e.id, 'Warden! A word about something I heard...', 'bad'); this.toast(`${name(e.id)} is talking to a warden.`, 'bad'); sound.play('seen'); }
     else if (e.type === 'approach') {
-      this.say(e.id, e.text, { warn: 'good', tip: 'good' }[e.kind] ?? 'bad', 6.5); sound.play(e.kind === 'warn' || e.kind === 'tip' ? 'murmur' : 'seen');
+      this.say(e.id, e.text, { warn: 'good', tip: 'good' }[e.kind] ?? 'bad', 6.5); if (e.kind !== 'warn' && e.kind !== 'tip') sound.play('seen');
       this.toast({ demand: `${name(e.id)} wants money for silence. Talk to them soon, or they go to the wardens.`, warn: `${name(e.id)} came to warn you: "${e.text}"`, tip: `${name(e.id)} has a tip: "${e.text}"`, accuse: `${name(e.id)} is turning the street against you.` }[e.kind], e.kind === 'warn' || e.kind === 'tip' ? 'good' : 'bad');
     } else if (e.type === 'spurned') this.toast(`${name(e.id)} is done waiting, and goes to look for a warden.`, 'bad');
     else if (e.type === 'word') { if (close(e.a) < 30) this.say(e.a, 'Listen to me about the newcomer. They did not do it.', 'good'); this.toast(`${first(e.a)} has spoken to ${first(e.b)} for you${e.shift < -0.02 ? `. ${Math.round(-e.shift * 100)} points less sure it was you` : ', but it changed little'}.`, 'good'); sound.play('good'); }

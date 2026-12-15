@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0: faces and streets (15 December 2026)
+
+- **People look like people.** Real proportions, faces, seven kinds of hair, beards, glasses, hats, scarves, aprons and bags, so you can tell all 22 apart across a street. Knees and elbows bend, coats swing, heads nod in conversation, and shadows follow the pose.
+- **Everyone has a voice.** Wordless speech made live from an oscillator, with a pitch and pace for each person that rises for a question and falls at a full stop.
+- **The town is dressed.** Rounded trees, benches, planters, crates and barrels along the walls, flags over the streets, names painted on the shops, masts in the harbour, chimney smoke and gulls.
+- The graphics chip has less to do: the town is drawn in sections, so what is out of sight costs nothing, only people near you are drawn, and shadows refresh every second frame.
+- The automatic resolution control no longer reacts to a single slow moment, and waits longer after each drop.
+- New tools: `tools/profile.mjs` times each part of a frame, `tools/count.mjs` counts triangles from fixed viewpoints, `tools/pauses.mjs` and `tools/blame.mjs` look for stalls, and `tools/listen.mjs` checks that sounds neither clip nor vanish.
+
 ## 0.6.0: people with intentions (15 December 2026)
 - Friends can go and speak to a juror for you. They have to walk there and find them.
 - Whoever burned the ferry works on the jury every afternoon. You can overhear it, or be told, and use it.

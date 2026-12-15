@@ -54,6 +54,20 @@ export class Builder {
     for (let k = 0; k < 4; k++) this.tri(q[k], q[(k + 1) % 4], t, col);
   }
 
+  /** The same triangles sorted into squares of the town, so whatever is out of sight is never drawn. */
+  pieces(size) {
+    const out = new Map();
+    for (let t = 0; t < this.s.length; t += 3) {
+      let x = 0, z = 0, X = -1e9, Z = -1e9; x = z = 1e9;
+      for (let k = t; k < t + 3; k++) { x = Math.min(x, this.p[k * 3]); X = Math.max(X, this.p[k * 3]); z = Math.min(z, this.p[k * 3 + 2]); Z = Math.max(Z, this.p[k * 3 + 2]); }
+      const id = X - x > size * 1.5 || Z - z > size * 1.5 ? 'wide' : `${Math.floor((x + X) / 2 / size)},${Math.floor((z + Z) / 2 / size)}`;
+      if (!out.has(id)) out.set(id, new Builder());
+      const b = out.get(id);
+      for (let k = t; k < t + 3; k++) { for (const [a, n] of [['p', 3], ['n', 3], ['c', 3], ['f', 4], ['s', 1]]) for (let q = 0; q < n; q++) b[a].push(this[a][k * n + q]); }
+    }
+    return [...out.values()].map((b) => b.geometry());
+  }
+
   geometry() {
     const g = new THREE.BufferGeometry();
     for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['aFace', this.f, 4], ['aSeed', this.s, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));

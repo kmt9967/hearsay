@@ -11,7 +11,7 @@ export class View {
   constructor(canvas, options) {
     this.options = options;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap;
+    this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.12;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, 900);
@@ -29,13 +29,15 @@ export class View {
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
     this.gl.shadowMap.enabled = this.options.quality !== 'low'; this.world.sun.castShadow = this.options.quality !== 'low';
   }
-  /** Drops the resolution when frames run long, and raises it again when there is room. */
+  /** Drops the resolution when frames run long, and raises it again when there is room. Changing it costs a pause, so one slow
+   *  moment is not enough, and every drop makes the next attempt to raise it wait longer. */
   adapt(ms) {
     this.frames.push(ms); if (this.frames.length > 600) this.frames.shift();
-    this.slow += (Math.min(ms, 100) - this.slow) * 0.03; this.wait = (this.wait ?? 120) - 1;
+    this.slow += (Math.min(ms, 60) - this.slow) * 0.04; this.wait = (this.wait ?? 180) - 1;
     if (this.wait > 0) return;
-    const to = this.slow > 24 ? Math.max(0.55, this.scale - 0.12) : this.slow < 17.5 ? Math.min(1, this.scale + 0.06) : this.scale;
-    if (to !== this.scale) { this.scale = to; this.resize(); this.wait = to < this.scale ? 60 : 240; } else this.wait = 60;
+    if (this.slow > 24 && this.scale > 0.55) { this.scale = Math.max(0.55, this.scale - 0.15); this.patience = Math.min(7200, (this.patience ?? 600) * 2); this.wait = 120; this.raise = this.patience; this.resize(); }
+    else if (this.slow < 17.5 && this.scale < 1 && (this.raise = (this.raise ?? 0) - 60) <= 0) { this.scale = Math.min(1, this.scale + 0.1); this.wait = 240; this.resize(); }
+    else this.wait = 60;
   }
 
   /** Follow the player. In a car the camera drifts round behind it. */
@@ -85,6 +87,7 @@ export class View {
   draw(game, dt, now) {
     this.people.update(game, dt, now); this.cars.update(game, dt);
     this.world.update(game.hour(), now, this.at);
+    this.gl.shadowMap.needsUpdate = this.odd = !this.odd;                        // shadows at half rate: nobody sees it, the graphics chip does
     this.gl.render(this.scene, this.camera);
   }
   /** Where a spot in the town is on screen, or null when it is behind you. */

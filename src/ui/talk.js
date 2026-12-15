@@ -11,7 +11,7 @@ export class Talk {
     this.id = id; this.pick = null; this.before = this.view();
     const s = this.app.game.state, past = recall(s, id), d = s.minds[id].demand;
     this.text = d ? `"Well? ${d.amount} crowns, or I take a walk to the wardens."` : `"${past ? `${MEMORY[past.what][1]} ` : ''}${GREET[id][{ cold: 0, plain: 1, warm: 2 }[tone(s, id)]]}"`;
-    this.mood = ''; $('#talk').hidden = false; this.draw();
+    this.mood = ''; $('#talk').hidden = false; this.draw(); this.app.sound.voice(id, this.text);
   }
   close() { $('#talk').hidden = true; this.app.game.talkingTo = null; this.id = null; }
   view() { const b = blame(this.app.game.state, this.id); return b.player; }
@@ -38,7 +38,8 @@ export class Talk {
     this.before = this.view();
     const r = choose(game, this.id, o.id);
     this.pick = r.pick ?? null; this.text = r.text; this.mood = r.mood ?? '';
-    sound.play(r.mood === 'good' ? 'good' : r.mood === 'bad' ? 'bad' : 'murmur');
+    if (r.mood === 'good' || r.mood === 'bad') sound.play(r.mood);
+    sound.voice(this.id, this.text);
     this.app.events(); this.draw();
   }
 }

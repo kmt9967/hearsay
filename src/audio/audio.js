@@ -1,6 +1,7 @@
 // All sound is made here, live, from oscillators and noise. There are no recordings and no borrowed music.
 const CHORDS = [[50, 57, 60, 65], [46, 53, 58, 62], [53, 57, 60, 64], [48, 55, 58, 64]];   // Dm, Bb, F, C7 in slow waltz time
 const TUNE = [69, 72, 74, 77, 76, 74, 72, 69, 70, 69, 65, 67];
+const VOICE = { odile: 205, bram: 98, wick: 150, mercy: 188, osei: 112, vane: 176, pell: 124, crane: 104, dov: 92, sable: 214, juno: 232, nell: 196, tansy: 222, rook: 118, lark: 240, hesper: 170, ivo: 106, marlo: 130, w1: 190, w2: 110, w3: 182, w4: 96 };
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
 export class Sound {
@@ -66,6 +67,22 @@ export class Sound {
       case 'gull': { const p = 900 + Math.random() * 300; for (let i = 0; i < 3; i++) T(p, { at: i * 0.24, len: 0.2, gain: 0.018, to: p * 0.72, type: 'triangle' }); break; }
       default:
     }
+  }
+
+  /** Wordless speech. Everyone has their own pitch, pace and colour, and the tune follows the sentence: up for a question, down for a full stop. */
+  voice(id, text, near = 1) {
+    if (!this.ctx || near <= 0 || !/[a-z]/i.test(text)) return;
+    const c = this.ctx, seed = [...id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 997, 7), base = VOICE[id] ?? 110 + (seed % 110), pace = 0.085 + (seed % 7) * 0.006;
+    const beats = Math.min(16, Math.max(3, Math.round((text.match(/[aeiouyé]+/gi) ?? []).length * 0.8))), up = /\?\s*$/.test(text), loud = /!/.test(text) ? 1.5 : 1;
+    const t0 = c.currentTime + 0.02, o = c.createOscillator(), low = c.createBiquadFilter(), high = c.createBiquadFilter(), g = c.createGain(), end = t0 + beats * pace;
+    o.type = 'sawtooth'; low.type = high.type = 'bandpass'; low.Q.value = 5; high.Q.value = 8; g.gain.setValueAtTime(0.0001, t0);
+    for (let k = 0; k < beats; k++) {
+      const t = t0 + k * pace, letter = (text.charCodeAt((k * 5) % text.length) + seed) % 5, f = k / beats;
+      o.frequency.setTargetAtTime(base * (1 + 0.1 * Math.sin(k * 1.7 + seed) + (up ? 0.28 * f * f : -0.16 * f)), t, 0.025);
+      low.frequency.setTargetAtTime([730, 530, 300, 570, 440][letter], t, 0.02); high.frequency.setTargetAtTime([1250, 1840, 2250, 900, 1100][letter], t, 0.02);
+      g.gain.setTargetAtTime(0.5 * near * loud * (k % 4 === 3 ? 0.5 : 1), t, 0.012); g.gain.setTargetAtTime(0.05 * near, t + pace * 0.6, 0.015);
+    }
+    g.gain.setTargetAtTime(0.0001, end, 0.03); o.connect(low).connect(g); o.connect(high).connect(g); g.connect(this.fx); o.start(t0); o.stop(end + 0.3);
   }
 
   /** Called every frame: engine, sea, wind, footsteps and the band. */

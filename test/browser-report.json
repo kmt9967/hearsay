@@ -1,38 +1,38 @@
 {
- "date": "2026-12-15T16:47:30.999Z",
+ "date": "2026-12-15T18:14:28.406Z",
  "cpu": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
  "memoryGB": 7.9,
  "viewport": "1920x1080",
  "perf": {
   "walk": {
-   "frames": 437,
+   "frames": 481,
    "median": 16.7,
-   "p95": 33.4,
-   "p99": 33.7,
-   "calls": 11,
-   "triangles": 71184,
-   "scale": 0.94,
-   "pixelRatio": 0.940000028014183
+   "p95": 17.1,
+   "p99": 17.4,
+   "calls": 16,
+   "triangles": 30961,
+   "scale": 0.55,
+   "pixelRatio": 0.5500000163912774
   },
   "drive": {
-   "frames": 312,
+   "frames": 349,
    "median": 16.7,
-   "p95": 33.5,
-   "p99": 33.8,
-   "calls": 11,
-   "triangles": 71184,
-   "scale": 0.94,
-   "pixelRatio": 0.940000028014183
+   "p95": 17.3,
+   "p99": 33.4,
+   "calls": 22,
+   "triangles": 75377,
+   "scale": 0.55,
+   "pixelRatio": 0.5500000163912774
   },
   "night": {
-   "frames": 229,
-   "median": 16.8,
-   "p95": 33.6,
-   "p99": 33.9,
-   "calls": 13,
-   "triangles": 71380,
-   "scale": 0.94,
-   "pixelRatio": 0.940000028014183
+   "frames": 280,
+   "median": 16.7,
+   "p95": 33.3,
+   "p99": 33.5,
+   "calls": 35,
+   "triangles": 121066,
+   "scale": 0.55,
+   "pixelRatio": 0.5500000163912774
   }
  },
  "results": [
@@ -64,17 +64,17 @@
   {
    "name": "frame times on foot",
    "ok": true,
-   "note": "{\"frames\":437,\"median\":16.7,\"p95\":33.4,\"p99\":33.7,\"calls\":11,\"triangles\":71184,\"scale\":0.94,\"pixelRatio\":0.940000028014183}"
+   "note": "{\"frames\":481,\"median\":16.7,\"p95\":17.1,\"p99\":17.4,\"calls\":16,\"triangles\":30961,\"scale\":0.55,\"pixelRatio\":0.5500000163912774}"
   },
   {
    "name": "drives the van",
    "ok": true,
-   "note": "{\"frames\":312,\"median\":16.7,\"p95\":33.5,\"p99\":33.8,\"calls\":11,\"triangles\":71184,\"scale\":0.94,\"pixelRatio\":0.940000028014183}"
+   "note": "{\"frames\":349,\"median\":16.7,\"p95\":17.3,\"p99\":33.4,\"calls\":22,\"triangles\":75377,\"scale\":0.55,\"pixelRatio\":0.5500000163912774}"
   },
   {
    "name": "evening and night look right",
    "ok": true,
-   "note": "{\"frames\":229,\"median\":16.8,\"p95\":33.6,\"p99\":33.9,\"calls\":13,\"triangles\":71380,\"scale\":0.94,\"pixelRatio\":0.940000028014183}"
+   "note": "{\"frames\":280,\"median\":16.7,\"p95\":33.3,\"p99\":33.5,\"calls\":35,\"triangles\":121066,\"scale\":0.55,\"pixelRatio\":0.5500000163912774}"
   },
   {
    "name": "wardens give chase to a fitting description",

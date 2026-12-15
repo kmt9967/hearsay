@@ -58,7 +58,7 @@ No image, model, voice or music generator was used. The town, people, portraits,
 
 ## Measured results
 
-On an Intel i5-8350U laptop with Intel UHD 620 graphics and 8 GB of memory, in Chrome at 1920x1080 on high: 16.7 ms median frame time (60 FPS) walking, driving and at night. [docs/TESTING.md](docs/TESTING.md) has the figures, the bot results and what is still untested.
+On an Intel i5-8350U laptop with Intel UHD 620 graphics and 8 GB of memory, in Chrome at 1920x1080 on high, version 0.7.0: 16.7 ms median frame time (60 FPS) walking, driving and at night. To hold that rate on this weak graphics chip, the game had lowered its picture resolution to 55%, which it does by itself. This laptop also freezes any full-screen 3D page now and then, even an almost empty one, so longer pauses were seen in some runs. [docs/TESTING.md](docs/TESTING.md) has the numbers and how they were measured.
 
 ## Limits
 
