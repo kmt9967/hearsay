@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [ { "name": "hearsay", "runtimeExecutable": "node", "runtimeArgs": ["tools/build.mjs", "--serve"], "port": 5178 } ] }

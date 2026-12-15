@@ -1,0 +1,62 @@
+// A small mesh builder: boxes and roofs with a flat colour, plus wall coordinates in metres for the window shader.
+import * as THREE from 'three';
+
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
+export const color = (c) => (c.isColor ? c : new THREE.Color(c));
+
+export class Builder {
+  constructor() { this.p = []; this.n = []; this.c = []; this.f = []; this.s = []; }
+
+  push(q, n, col, fu, fv, wall, w, seed) {
+    this.p.push(q.x, q.y, q.z); this.n.push(n.x, n.y, n.z); this.c.push(col.r, col.g, col.b); this.f.push(fu, fv, wall, w); this.s.push(seed);
+  }
+
+  quad(a, b, c, d, col, wall = 0, seed = 0) {
+    const u = v().subVectors(b, a), h = v().subVectors(d, a), n = v().crossVectors(u, h).normalize(), w = u.length(), t = h.length();
+    for (const [q, fu, fv] of [[a, 0, 0], [b, w, 0], [c, w, t], [a, 0, 0], [c, w, t], [d, 0, t]]) this.push(q, n, col, fu, fv, wall, w, seed);
+  }
+
+  tri(a, b, c, col) {
+    const n = v().crossVectors(v().subVectors(b, a), v().subVectors(c, a)).normalize();
+    for (const q of [a, b, c]) this.push(q, n, color(col), 0, 0, 0, 1, 0);
+  }
+
+  /** An axis-aligned box. wall: 0 plain, 1 windows, 2 windows with a shop front. */
+  box(x0, y0, z0, x1, y1, z1, col, { wall = 0, seed = 0, top = null } = {}) {
+    const c = color(col), t = top ? color(top) : c;
+    this.quad(v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1), c, wall, seed);
+    this.quad(v(x1, y0, z0), v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0), c, wall, seed + 1);
+    this.quad(v(x1, y0, z1), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1), c, wall, seed + 2);
+    this.quad(v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0), c, wall, seed + 3);
+    this.quad(v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0), v(x0, y1, z0), t);
+  }
+
+  gable(x0, z0, x1, z1, y, h, col) {
+    const c = color(col), o = 0.4;
+    if (x1 - x0 > z1 - z0) {
+      const m = (z0 + z1) / 2;
+      this.quad(v(x0 - o, y, z1 + o), v(x1 + o, y, z1 + o), v(x1 + o, y + h, m), v(x0 - o, y + h, m), c);
+      this.quad(v(x1 + o, y, z0 - o), v(x0 - o, y, z0 - o), v(x0 - o, y + h, m), v(x1 + o, y + h, m), c);
+      this.tri(v(x1, y, z1), v(x1, y, z0), v(x1, y + h, m), c);
+      this.tri(v(x0, y, z0), v(x0, y, z1), v(x0, y + h, m), c);
+    } else {
+      const m = (x0 + x1) / 2;
+      this.quad(v(x1 + o, y, z1 + o), v(x1 + o, y, z0 - o), v(m, y + h, z0 - o), v(m, y + h, z1 + o), c);
+      this.quad(v(x0 - o, y, z0 - o), v(x0 - o, y, z1 + o), v(m, y + h, z1 + o), v(m, y + h, z0 - o), c);
+      this.tri(v(x0, y, z1), v(x1, y, z1), v(m, y + h, z1), c);
+      this.tri(v(x1, y, z0), v(x0, y, z0), v(m, y + h, z0), c);
+    }
+  }
+
+  /** A four-sided spire standing on a square. */
+  spire(x, z, w, y, h, col) {
+    const t = v(x, y + h, z), q = [v(x - w, y, z + w), v(x + w, y, z + w), v(x + w, y, z - w), v(x - w, y, z - w)];
+    for (let k = 0; k < 4; k++) this.tri(q[k], q[(k + 1) % 4], t, col);
+  }
+
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['aFace', this.f, 4], ['aSeed', this.s, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+    return g;
+  }
+}
