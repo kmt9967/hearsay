@@ -37,6 +37,15 @@ export class Hud {
       else if (fire) this.say(e.a, e.shift > 0 ? 'It was the newcomer. Everyone says so.' : `I am not so sure about the fire. I think of ${first(blame(s, e.a).top) === 'you' ? 'someone else' : first(blame(s, e.a).top)}.`, e.shift > 0 ? 'bad' : 'good');
       else this.say(e.a, 'Cold one today.', '', 2.4);
     } else if (e.type === 'report' && close(e.id) < 34) { this.say(e.id, 'Warden! A word about something I heard...', 'bad'); this.toast(`${name(e.id)} is talking to a warden.`, 'bad'); sound.play('seen'); }
+    else if (e.type === 'approach') {
+      this.say(e.id, e.text, { warn: 'good', tip: 'good' }[e.kind] ?? 'bad', 6.5); sound.play(e.kind === 'warn' || e.kind === 'tip' ? 'murmur' : 'seen');
+      this.toast({ demand: `${name(e.id)} wants money for silence. Talk to them soon, or they go to the wardens.`, warn: `${name(e.id)} came to warn you: "${e.text}"`, tip: `${name(e.id)} has a tip: "${e.text}"`, accuse: `${name(e.id)} is turning the street against you.` }[e.kind], e.kind === 'warn' || e.kind === 'tip' ? 'good' : 'bad');
+    } else if (e.type === 'spurned') this.toast(`${name(e.id)} is done waiting, and goes to look for a warden.`, 'bad');
+    else if (e.type === 'word') { if (close(e.a) < 30) this.say(e.a, 'Listen to me about the newcomer. They did not do it.', 'good'); this.toast(`${first(e.a)} has spoken to ${first(e.b)} for you${e.shift < -0.02 ? `. ${Math.round(-e.shift * 100)} points less sure it was you` : ', but it changed little'}.`, 'good'); sound.play('good'); }
+    else if (e.type === 'wordlost') this.toast(`${first(e.id)} could not find ${first(e.to)} today.`);
+    else if (e.type === 'smear') { if (close(e.a) < 30) this.say(e.a, 'You know it was the newcomer. Surely you can see that.', 'bad', 5); }
+    else if (e.type === 'overheard') { this.toast(e.how === 'ear' ? `You overheard ${first(e.id)} telling a juror it was you. Tell people. Why would they care?` : `${first(e.id)} has been working on the jury. You can tell others about it.`, 'good'); sound.play('clue'); }
+    else if (e.type === 'stop') { sound.play('coin'); this.toast(`${e.left} to go.`); }
     else if (e.type === 'chase') { this.say(e.id, 'You there! Stand still!', 'bad'); sound.play('whistle'); this.toast('A warden fits you to a story. Get out of sight, then change how you look.', 'bad'); }
     else if (e.type === 'lost') { if (!game.exposure().chased) { this.toast('You lost them.', 'good'); sound.play('good'); } }
     else if (e.type === 'caught') { this.toast(`Held for two hours. Fine paid: ${e.fine}. The wardens call it settled. The neighbours do not.`, 'bad'); sound.play('bad'); }

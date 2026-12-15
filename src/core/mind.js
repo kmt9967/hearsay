@@ -33,7 +33,7 @@ export function newMinds(rng, culprit) {
     if (p.id === 'odile') guilt.player = 0.25;                     // one friend to start with
     if (SUSPECTS.includes(p.id)) { guilt[p.id] = 0; guilt.player = 2; }
     if (p.id === culprit) guilt.player = 4;                        // they need it to be you
-    minds[p.id] = { beliefs: {}, guilt: normal(guilt), favour: p.id === 'odile' ? 35 : 0, shown: [], firm: 0, told: {} };
+    minds[p.id] = { beliefs: {}, guilt: normal(guilt), favour: p.id === 'odile' ? 35 : 0, shown: [], firm: 0, told: {}, past: [] };
   }
   return minds;
 }

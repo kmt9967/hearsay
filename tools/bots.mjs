@@ -7,6 +7,7 @@ import { lowTide } from '../src/core/case.js';
 import { options, choose } from '../src/core/talk.js';
 import { verdictOf, opinion } from '../src/core/mind.js';
 import { chased } from '../src/core/law.js';
+import { canSpeak, wordTargets } from '../src/core/will.js';
 
 const DT = 1 / 15;
 export class Bot {
@@ -39,7 +40,7 @@ export class Bot {
   job() {
     const j = this.s.offers.find((q) => q.kind !== 'fare' && q.kind !== 'quiet'); if (!j) { this.g.jobs.refresh(); return; }
     this.g.jobs.accept(j.id);
-    while (this.s.job?.id === j.id && !this.s.ended) if (!this.go(() => this.g.jobs.target(), 2, 140, () => this.s.job?.id !== j.id) && this.s.job?.id === j.id) { this.g.jobs.fail('gave up'); }
+    while (this.s.job?.id === j.id && !this.s.ended) if (!this.go(() => this.g.jobs.target(), 2, 400, () => this.s.job?.id !== j.id) && this.s.job?.id === j.id) { this.g.jobs.fail('gave up'); }
   }
   /** One decision of a player who wants to win the trial. Returns false when there is nothing useful to do. */
   detect() {
@@ -56,7 +57,16 @@ export class Bot {
     }
     const open = (j) => s.clues.filter((c) => !s.minds[j].shown.includes(c)).length;
     const todo = JURORS.filter((j) => !s.npcs[j].inside && j !== s.culprit && open(j)).sort((a, b) => dist(s.npcs[a], s.player) / open(a) - dist(s.npcs[b], s.player) / open(b))[0];
-    if (todo) { this.talk(todo, (o) => (o.find((q) => /^(show|alibi):/.test(q.id)) ?? o.find((q) => q.id === 'gift'))?.id); return true; }
+    if (todo) { this.talk(todo, (o) => {
+      const proof = o.find((q) => /^(show|alibi|heard):|^pay$/.test(q.id)); if (proof) return proof.id;
+      if (o.some((q) => q.id === 'word')) return `word:${wordTargets(s, todo).sort((a, b) => s.minds[b].guilt.player - s.minds[a].guilt.player)[0]}`;
+      return o.find((q) => q.id === 'gift' || q.id === 'drink')?.id;
+    }); return true; }
+    const friend = h > 7 && h < 19 && Object.keys(s.minds).find((f) => canSpeak(s, f) && !s.npcs[f].inside && !s.errands[f] && s.flags[`word${f}`] !== this.g.day() && wordTargets(s, f).some((j) => s.minds[j].guilt.player >= 0.34));
+    if (friend) {
+      const worst = wordTargets(s, friend).sort((a, b) => s.minds[b].guilt.player - s.minds[a].guilt.player)[0];
+      this.talk(friend, (o) => (o.some((q) => q.id === 'word') ? `word:${worst}` : null)); s.flags[`word${friend}`] ??= this.g.day(); return true;
+    }
     if (h >= 22 || h < 4) { if (this.go(DOORS.home, 2)) this.g.act('sleep:4'); return true; }
     if (s.money < 120 && h < 14) { this.job(); return true; }
     return false;

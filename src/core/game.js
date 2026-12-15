@@ -8,12 +8,13 @@ import { newPeople, updatePeople } from './people.js';
 import { chased, heatOf, updateLaw, WARDENS } from './law.js';
 import { Jobs } from './jobs.js';
 import { Case } from './case.js';
+import { remember, scheme, updateWill } from './will.js';
 
 export const HOUR = 20;                     // seconds of play per hour in town
 export const START = 8 * HOUR;              // 08:00 on day 1
 export const HEARING = (3 * 24 + 12) * HOUR; // noon on day 4
 export const FERRY_PRICE = 600;
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 const STEP = 1 / 30;
 
 const CARS = [
@@ -30,7 +31,7 @@ export function newState(seed) {
     cars: CARS.map(([id, i, j, paint, owner]) => ({ id, x: ROAD + i * PITCH + 9, z: ROAD + j * PITCH + PITCH - ROAD + 4.2, a: Math.PI / 2, v: 0, paint, owner, taken: false })),
     traffic: Array.from({ length: 7 }, (_, k) => ({ id: `t${k}`, i: k % NX, j: (k * 2) % NZ, d: k % 4, u: 0, x: 0, z: 0, a: 0, v: 0, paint: PAINTS[k % PAINTS.length] })),
     npcs: newPeople(rng), minds: newMinds(rng, culprit), met: ['odile'], met2: {}, facts: {}, nextFact: 1, nextJob: 1, gossipClock: 0,
-    offers: [], job: null, clues: [], alibis: [], tail: {}, tailed: [], tailing: null, notice: 0, salvage: 0,
+    offers: [], job: null, clues: [], alibis: [], tail: {}, tailed: [], tailing: null, notice: 0, salvage: 0, errands: {}, heard: [], willClock: 0,
     flags: {}, stats: { jobs: 0, arrests: 0, rumours: 0, knocks: 0, walked: 0, driven: 0 }, seq: rng.s,
   };
 }
@@ -67,13 +68,14 @@ export class Game {
     s.t += dt;
     if (!s.player.hidden) (s.player.car ? this.drive(dt, input) : this.walk(dt, input));
     this.moveTraffic(dt);
+    updateWill(this, dt);
     updatePeople(this, dt);
     updateLaw(this, dt);
     this.jobs.update(dt);
     this.case.update(dt);
     this.checkKnocks();
     const now = Math.floor(s.t / HOUR);
-    if (now !== before) { fade(s, 1); if (now % 5 === 0 && !s.job) this.jobs.refresh(); if (now % 24 === 8) this.emit('morning', { day: this.day() }); }
+    if (now !== before) { fade(s, 1); if (now % 5 === 0 && !s.job) this.jobs.refresh(); if (now % 24 === 8) this.emit('morning', { day: this.day() }); if (now % 24 === 14) scheme(this); }
     if (s.flags.fledAt && !chased(s) && s.t - s.flags.fledAt > 12) { witness(this, 'fled', s.player); s.flags.fledAt = 0; }
     if (s.t >= HEARING) this.finish();
     s.seq = this.rng.s;
@@ -120,7 +122,7 @@ export class Game {
       const n = s.npcs[p.id];
       if (n.inside || n.riding || n.down > 0 || dist(n, c) > 1.9) continue;
       n.down = 5; n.x += Math.sin(c.a) * 1.5; n.z += Math.cos(c.a) * 1.5; this.bump(n);
-      c.v *= 0.6; s.stats.knocks++; s.minds[p.id].favour -= 15;
+      c.v *= 0.6; s.stats.knocks++; s.minds[p.id].favour -= 15; remember(s, p.id, 'knock');
       witness(this, 'knock', c, { victim: p.id });
     }
   }
@@ -174,7 +176,7 @@ export class Game {
     if (verb === 'exit') this.leaveCar();
     else if (verb === 'car') {
       const c = this.car(arg);
-      if (a.crime) { c.taken = true; s.minds[c.owner].favour -= 8; witness(this, 'theft', p); }
+      if (a.crime) { c.taken = true; s.minds[c.owner].favour -= 8; remember(s, c.owner, 'car'); witness(this, 'theft', p); }
       p.car = arg; c.v = 0; this.emit('entercar', { id: arg });
     } else if (verb === 'coat') { s.money -= 15; p.coat = arg; this.emit('look', { what: 'coat', to: arg }); }
     else if (verb === 'paint') { s.money -= 30; this.car('van').paint = arg; this.emit('look', { what: 'van', to: arg }); }
@@ -206,6 +208,7 @@ export class Game {
   save() { this.state.seq = this.rng.s; return JSON.stringify(this.state); }
   static load(text) {
     const s = JSON.parse(text);
+    if (s?.version === 1 && s.minds) { s.version = 2; s.errands = {}; s.heard = []; s.willClock = 0; for (const m of Object.values(s.minds)) m.past = []; }
     if (s?.version !== SAVE_VERSION || !s.player || !s.minds) throw new Error('This save is from another version.');
     return new Game(s.seed, s);
   }

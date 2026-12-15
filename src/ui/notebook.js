@@ -4,6 +4,7 @@ import { CLUES, clueText, MOTIVE } from '../core/case.js';
 import { DOORS, PLACES } from '../core/city.js';
 import { plan } from '../core/people.js';
 import { retell } from '../core/talk.js';
+import { MEMORY } from '../core/will.js';
 import { $, blame, chain, face, fill, first, h, list, stance } from './dom.js';
 import { drawMap, placeAt } from './map.js';
 
@@ -67,7 +68,8 @@ export class Notebook {
     return h('aside', {}, head, h('h4', {}, 'Who burned the Marigold?'),
       h('ul', { class: 'bars' }, guilt.map(([n, v]) => h('li', { class: n === 'player' ? 'n' : '' }, h('span', {}, n === 'player' ? 'You' : first(n)), h('i', { style: `--v:${v.toFixed(3)}` }), h('em', {}, `${Math.round(v * 100)}%`)))),
       JURORS.includes(id) && h('p', { class: b.clears ? 'y note' : 'n note' }, b.clears ? 'Would vote to clear you.' : 'Needs to put you below 34% to clear you.'),
-      h('h4', {}, 'What they believe'), said.length ? h('ul', { class: 'said' }, said.map(([f, q]) => { const c = chain(s, id, f); return h('li', { class: q.good ? 'y' : q.who === 'player' ? 'n' : '' }, `${retell(id, q)}`, h('small', {}, c.length > 1 ? `How it got here: ${c.map(first).join(' → ')}` : 'First hand', q.hushed ? '. Paid to keep quiet' : '')); })) : h('p', {}, 'Nothing about you yet.'), find);
+      h('h4', {}, 'What they believe'), said.length ? h('ul', { class: 'said' }, said.map(([f, q]) => { const c = chain(s, id, f); return h('li', { class: q.good ? 'y' : q.who === 'player' ? 'n' : '' }, `${retell(id, q)}`, h('small', {}, c.length > 1 ? `How it got here: ${c.map(first).join(' → ')}` : 'First hand', q.hushed ? '. Paid to keep quiet' : '')); })) : h('p', {}, 'Nothing about you yet.'),
+      m.past?.length > 0 && [h('h4', {}, 'What they remember of you'), h('ul', { class: 'said' }, m.past.slice(0, 3).map((e) => h('li', { class: MEMORY[e.what][0] > 0 ? 'y' : 'n' }, `"${MEMORY[e.what][1]}"`)))], find);
   }
 
   jury() {

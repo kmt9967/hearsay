@@ -2,13 +2,15 @@
 import { BY_ID, JURORS } from '../core/cast.js';
 import { GREET } from '../core/lines.js';
 import { choose, options, tone } from '../core/talk.js';
+import { MEMORY, recall } from '../core/will.js';
 import { $, blame, face, fill, first, h, stance } from './dom.js';
 
 export class Talk {
   constructor(app) { this.app = app; this.sel = 0; }
   open(id) {
     this.id = id; this.pick = null; this.before = this.view();
-    this.text = `"${GREET[id][{ cold: 0, plain: 1, warm: 2 }[tone(this.app.game.state, id)]]}"`;
+    const s = this.app.game.state, past = recall(s, id), d = s.minds[id].demand;
+    this.text = d ? `"Well? ${d.amount} crowns, or I take a walk to the wardens."` : `"${past ? `${MEMORY[past.what][1]} ` : ''}${GREET[id][{ cold: 0, plain: 1, warm: 2 }[tone(s, id)]]}"`;
     this.mood = ''; $('#talk').hidden = false; this.draw();
   }
   close() { $('#talk').hidden = true; this.app.game.talkingTo = null; this.id = null; }
@@ -16,7 +18,7 @@ export class Talk {
 
   draw() {
     const { game } = this.app, s = game.state, p = BY_ID[this.id], b = blame(s, this.id);
-    this.items = this.pick ? [...this.pick.map((x) => ({ id: `rumour:${x}`, label: BY_ID[x].name })), { id: 'back', label: 'Never mind' }] : options(game, this.id);
+    this.items = this.pick ? [...this.pick.ids.map((x) => ({ id: `${this.pick.verb}:${x}`, label: BY_ID[x].name })), { id: 'back', label: 'Never mind' }] : options(game, this.id);
     this.sel = Math.min(this.sel, this.items.length - 1);
     const shift = b.player - this.before, moved = Math.abs(shift) > 0.004;
     fill($('#talk'),
@@ -35,7 +37,7 @@ export class Talk {
     if (o.id === 'bye') return this.app.mode('play');
     this.before = this.view();
     const r = choose(game, this.id, o.id);
-    this.pick = r.rumour ?? null; this.text = r.text; this.mood = r.mood ?? '';
+    this.pick = r.pick ?? null; this.text = r.text; this.mood = r.mood ?? '';
     sound.play(r.mood === 'good' ? 'good' : r.mood === 'bad' ? 'bad' : 'murmur');
     this.app.events(); this.draw();
   }

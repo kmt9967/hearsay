@@ -7,6 +7,7 @@ import { Rng, dist } from '../src/core/rng.js';
 import { NAMES, COATS, gossip, opinion, pointsAtPlayer, verdict, witness } from '../src/core/mind.js';
 import { WARDENS, heatOf } from '../src/core/law.js';
 import { choose, options } from '../src/core/talk.js';
+import { recall, remember, scheme, sendWord, wordTargets } from '../src/core/will.js';
 import { Bot } from '../tools/bots.mjs';
 
 const run = (g, sec, input = {}) => { for (let t = 0; t < sec; t += 1 / 30) g.step(1 / 30, input); };
@@ -105,3 +106,55 @@ test('every game can be won: the bot detective wins some, the idle player none',
   assert.equal(new Bot(7919, 'idle').play().how, 'exiled');
 });
 test('each suspect is sometimes guilty', () => { const seen = new Set(); for (let i = 0; i < 60; i++) seen.add(new Game(i).state.culprit); assert.equal(seen.size, SUSPECTS.length); });
+
+// ---- People with their own intentions ----
+const quiet = (seed = 3) => { const g = new Game(seed); clearStreet(g); g.state.t = 10 * 20; g.state.gossipClock = 1e9; return g; };
+test('a friend walks to the juror you name, and changes their mind only on arrival', () => {
+  const g = quiet(), s = g.state; s.met.push('osei');
+  place(g, 'odile', 60, 60); s.minds.odile.favour = 60; s.minds.odile.guilt = { player: 0.02, vane: 0.02, crane: 0.9, dov: 0.03, sable: 0.03 };
+  place(g, 'osei', 60 + 30, 60); const before = s.minds.osei.guilt.player; s.npcs.osei.chat = 60;
+  sendWord(g, 'odile', 'osei'); run(g, 2); assert.equal(s.minds.osei.guilt.player, before);
+  s.npcs.osei.chat = 0; s.npcs.osei.down = 60; s.npcs.osei.inside = false;
+  for (let i = 0; i < 90 && s.errands.odile; i++) run(g, 1);
+  assert.ok(!s.errands.odile); assert.ok(s.minds.osei.guilt.player < before); assert.equal(s.minds.odile.past[0].what, 'word');
+});
+test('a friend can be asked once a day, and only a friend who believes you', () => {
+  const g = quiet(), s = g.state; s.met.push('osei'); place(g, 'odile', 60, 60); s.minds.odile.favour = 60;
+  s.minds.odile.guilt.player = 0.1; assert.ok(options(g, 'odile').some((o) => o.id === 'word' && !o.off));
+  choose(g, 'odile', 'word:osei'); delete s.errands.odile; assert.ok(!options(g, 'odile').some((o) => o.id === 'word' && !o.off));
+  s.flags = {}; s.minds.odile.guilt.player = 0.6; assert.ok(!options(g, 'odile').some((o) => o.id === 'word'));
+});
+test('the culprit works on the juror who doubts your guilt the most', () => {
+  for (let seed = 1; seed < 12; seed++) {
+    const g = new Game(seed), s = g.state; scheme(g); const e = s.errands[s.culprit];
+    assert.equal(e.kind, 'smear'); assert.ok(JURORS.includes(e.to) && e.to !== s.culprit);
+    for (const j of JURORS) if (j !== s.culprit) assert.ok(s.minds[j].guilt.player >= s.minds[e.to].guilt.player);
+  }
+});
+test('a smear raises suspicion, and is overheard only from close by', () => {
+  for (const [far, known] of [[6, 1], [60, 0]]) {
+    const g = quiet(), s = g.state, c = s.culprit, to = JURORS.find((j) => j !== c);
+    place(g, c, 100, 5); place(g, to, 102, 5); Object.assign(s.player, { x: 100 - far, z: 5 });
+    const before = s.minds[to].guilt.player; s.errands[c] = { kind: 'smear', to, until: s.t + 100 }; run(g, 1);
+    assert.ok(s.minds[to].guilt.player > before); assert.equal(s.heard.length, known);
+  }
+});
+test('a witness who can be bought asks first, and reports you if refused', () => {
+  const g = quiet(), s = g.state; place(g, 'rook', 64, 5); Object.assign(s.player, { x: 60, z: 5 }); s.money = 500;
+  witness(g, 'theft', s.player); run(g, 6);
+  assert.ok(s.minds.rook.demand); const opts = options(g, 'rook').map((o) => o.id); assert.ok(opts.includes('pay') && opts.includes('refuse'));
+  const twin = Game.load(g.save());
+  choose(g, 'rook', 'pay'); assert.ok(Object.values(s.minds.rook.beliefs).some((b) => b.hushed)); assert.ok(s.money < 500);
+  choose(twin, 'rook', 'refuse'); assert.ok(Object.values(twin.state.minds.rook.beliefs).some((b) => b.pushed)); assert.equal(recall(twin.state, 'rook').what, 'refused');
+});
+test('people remember the strongest thing you did to them, and small kindnesses fade first', () => {
+  const g = new Game(2), s = g.state; remember(s, 'nell', 'gift'); remember(s, 'nell', 'knock'); remember(s, 'nell', 'drink');
+  assert.equal(recall(s, 'nell').what, 'knock'); s.t += 480 * 1.5; assert.equal(recall(s, 'nell').what, 'knock'); s.t += 480 * 3; assert.equal(recall(s, 'nell'), null);
+});
+test('letters and rounds can be finished', () => {
+  for (const kind of ['letter', 'round']) { const b = new Bot(21, 'worker'), s = b.s; s.offers = [{ ...b.g.jobs.make(kind, 'tansy'), limit: 600 }]; b.job(); assert.equal(s.stats.jobs, 1, kind); }
+});
+test('a save from the first version still opens', () => {
+  const s = JSON.parse(new Game(4).save()); s.version = 1; delete s.errands; delete s.heard; delete s.willClock; for (const m of Object.values(s.minds)) delete m.past;
+  const g = Game.load(JSON.stringify(s)); run(g, 60); assert.equal(g.state.version, 2);
+});

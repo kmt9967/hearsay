@@ -1,6 +1,6 @@
 # The people of Saltmarrow
 
-The code is in `src/core`: `mind.js` (beliefs), `people.js` (daily life), `law.js` (wardens), `talk.js` (conversation).
+The code is in `src/core`: `mind.js` (beliefs), `people.js` (daily life), `will.js` (intentions and memory), `law.js` (wardens), `talk.js` (conversation).
 
 ## Facts and beliefs
 
@@ -20,6 +20,25 @@ People keep daily routines and stop to talk when they meet. A speaker passes on 
 The two also drift together on who burned the ferry. Each person spreads their suspicion over five names: you and the four suspects. Somebody who has seen proof is **firm**: they move others more and are moved less. This is why one convinced juror can turn another while you sleep.
 
 Beliefs fade. What people saw themselves fades more slowly than what they heard.
+
+## Intentions
+
+People also act on what they believe. An errand overrides their routine, and they have to walk there: if they never reach the other person, nothing happens.
+
+| Who | What sends them | What they do |
+|---|---|---|
+| A friend who doubts your guilt | You asked, once a day | Finds the juror you named and argues for you |
+| Whoever burned the ferry, and any suspect who cannot stand you | Every afternoon | Works on the juror who doubts your guilt the most |
+| Somebody who saw you do wrong and can be bought | Seeing you again | Asks for money. Refuse, or make them wait, and they go to a warden |
+| Somebody who likes you | A warden holds a description that fits you | Comes over to warn you |
+| A close friend | The afternoon before a suspect's evening walk | Tells you where that suspect goes |
+| Somebody who hates you | Seeing you in the street | Accuses you aloud, and everyone near them hears it |
+
+If you stand close enough to overhear a suspect talking to a juror, or the juror likes you enough to mention it, you can tell others who is so keen to blame you. An innocent suspect who dislikes you may do the same thing, so it is a hint and not proof.
+
+## Memory
+
+Each person keeps up to eight memories of what you did to them: work done or botched, a lie, a gift, a car taken, being run over. Memories are separate from beliefs, so they are never gossip. The strongest one shapes how they greet you. Small kindnesses fade in a day or so; an injury lasts for days.
 
 ## Wardens
 

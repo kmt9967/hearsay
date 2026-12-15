@@ -4,6 +4,7 @@ import { DOORS, route } from './city.js';
 import { dist } from './rng.js';
 import { gossip } from './mind.js';
 import { wantsToReport, WARDENS } from './law.js';
+import { errandPlace, tryErrand } from './will.js';
 
 const OUTDOOR = new Set(['market', 'lantern', 'wreck', 'ferry', 'cafe', 'bar']);
 const WALK = 2.7;
@@ -47,7 +48,8 @@ export function updatePeople(game, dt) {
     if (game.talkingTo === p.id) continue;
 
     let want = plan(p.id, hour, day);
-    const report = wantsToReport(s, p.id);
+    const report = wantsToReport(s, p.id), errand = report ? null : errandPlace(game, p.id);
+    if (errand) { if (tryErrand(game, p.id)) continue; want = errand; }
     if (report) {
       const out = WARDENS.filter((w) => !s.npcs[w].inside).sort((a, b) => dist(n, s.npcs[a]) - dist(n, s.npcs[b]))[0];
       if (out && dist(n, s.npcs[out]) < 4) {
@@ -62,13 +64,13 @@ export function updatePeople(game, dt) {
     }
     if (n.goal !== want.place || (want.place[0] === '@' && n.rest < 0)) {
       if (n.inside) n.inside = false;
-      const to = want.place[0] === '@' ? s.npcs[want.place.slice(1)] : DOORS[want.place];
+      const who = want.place[0] === '@' && want.place.slice(1), to = who ? (who === 'player' ? s.player : s.npcs[who]) : DOORS[want.place];
       const spread = want.place[0] === '@' ? 0 : ((p.id.charCodeAt(0) * 7 + p.id.charCodeAt(1) * 3) % 11 - 5) * 1.15;
       n.path = route(n, { x: to.x + spread, z: to.z });
-      n.goal = want.place; n.rest = 3;
+      n.goal = want.place; n.rest = errand?.place === '@player' ? 0.6 : 3;
     }
     if (n.path?.length) {
-      const q = n.path[0], d = dist(n, q), step = WALK * (report ? 1.4 : 1) * dt;
+      const q = n.path[0], d = dist(n, q), step = WALK * (errand?.place === '@player' ? 1.6 : report || errand ? 1.4 : 1) * dt;
       n.moving = true;
       n.a = Math.atan2(q.x - n.x, q.z - n.z);
       if (d <= step) { n.x = q.x; n.z = q.z; n.path.shift(); if (!n.path.length) { n.path = null; n.inside = want.inside; } }

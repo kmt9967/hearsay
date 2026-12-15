@@ -96,14 +96,14 @@ class App {
   }
   task() {
     const j = this.game.state.job;
-    if (j) return { title: j.title, text: j.stage === 'pickup' ? (j.kind === 'fare' ? `Pick up ${first(j.giver)} by car. Your van is by your room.` : j.kind === 'lost' ? 'Look near the marker.' : 'Collect it at the marker.') : 'Take it to the marker.', left: j.left === null ? null : Math.ceil(j.left) };
+    if (j) return { title: j.title, text: j.stage === 'pickup' ? (j.kind === 'fare' ? `Pick up ${first(j.giver)} by car. Your van is by your room.` : j.kind === 'lost' ? 'Look near the marker.' : 'Collect it at the marker.') : j.kind === 'letter' ? `Find ${BY_ID[j.who].name}. The marker moves with them.` : j.kind === 'round' ? `${j.stops.length} ${j.stops.length === 1 ? 'door' : 'doors'} left. Next: the marker.` : 'Take it to the marker.', left: j.left === null ? null : Math.ceil(j.left) };
     if (this.pinned) { const n = this.game.state.npcs[this.pinned]; return n ? { title: `Find ${BY_ID[this.pinned].name}`, text: n.inside ? 'They are indoors. Wait by the door, or come back later.' : 'Follow the marker.' } : { title: 'Your mark', text: 'Follow the marker, or clear it on the map.' }; }
     const { title, text } = this.step(); return { title, text };
   }
   events() {
     for (const e of this.game.drain()) {
-      if (e.type === 'gossip' || e.type === 'report') {
-        const b = e.said?.belief; this.wire.push({ a: e.a ?? e.id, b: e.b ?? e.to, mood: e.type === 'report' ? 'n' : b && b.who === 'player' ? (b.good ? 'y' : 'n') : b && !b.good ? 'n' : e.shift < -0.01 ? 'y' : '' }); if (this.wire.length > 60) this.wire.shift();
+      if (['gossip', 'report', 'word', 'smear'].includes(e.type) && (e.type !== 'smear' || this.game.state.heard.includes(e.a))) {
+        const b = e.said?.belief; this.wire.push({ a: e.a ?? e.id, b: e.b ?? e.to, mood: e.type === 'report' || e.type === 'smear' ? 'n' : e.type === 'word' ? 'y' : b && b.who === 'player' ? (b.good ? 'y' : 'n') : b && !b.good ? 'n' : e.shift < -0.01 ? 'y' : '' }); if (this.wire.length > 60) this.wire.shift();
       }
       if (this.now === 'title') continue;
       this.hud.hear(e);

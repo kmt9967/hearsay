@@ -72,6 +72,7 @@ export function wantsToReport(state, id) {
   const p = BY_ID[id]; if (p.warden) return null;
   for (const [fid, b] of Object.entries(state.minds[id].beliefs)) {
     if (b.good || b.hushed || b.reported || b.sev < 2 || b.conf < 0.45) continue;
+    if (b.pushed) return fid;                                  // you would not pay for their silence
     if (p.civic * (b.src === 'saw' ? 1.5 : 0.7) > 0.42) return fid;
   }
   return null;
