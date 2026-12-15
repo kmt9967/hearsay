@@ -112,20 +112,20 @@ function lamps(scene) {
   const post = mergeGeometries([new THREE.CylinderGeometry(.07, .11, 4.2, 6).translate(0, 2.1, 0), new THREE.CylinderGeometry(.3, .2, .6, 6).translate(0, 4.4, 0)]);
   const lamp = new THREE.InstancedMesh(post, new THREE.MeshLambertMaterial({ color: '#2c3038' }), spots.length);
   const glow = new THREE.MeshBasicMaterial({ color: '#ffb45c', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, map: radial(), fog: false });
-  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), glow, spots.length);
+  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2), glow, spots.length);
   const at = new THREE.Float32BufferAttribute(spots.flatMap(([x, z]) => [x, 4.45, z]), 3);
   const halo = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', at), new THREE.PointsMaterial({ color: '#ffc27a', size: 3.4, map: radial(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
   spots.forEach(([x, z], k) => { lamp.setMatrixAt(k, M.makeTranslation(x, 0, z)); pool.setMatrixAt(k, M.makeTranslation(x, .17, z)); });
   lamp.castShadow = true;
   scene.add(lamp, pool, halo);
-  return (n) => { glow.opacity = n * .5; halo.material.opacity = n * .85; pool.visible = halo.visible = n > .02; };
+  return (n) => { glow.opacity = n * .8; halo.material.opacity = n * .85; pool.visible = halo.visible = n > .02; };
 }
 
 // Sky through the day: hour, top, horizon, sun colour, sun strength, ambient strength.
 const KEYS = [
-  [0, '#0d1630', '#24365a', '#8fa8e0', .5, .62], [5, '#1b2a50', '#4a5478', '#8fa8e0', .5, .66], [6.6, '#5b7fb0', '#f0a878', '#ffb27a', 1.7, .95],
+  [0, '#0d1630', '#2a3f68', '#9db4ea', .95, 1.15], [5, '#1b2a50', '#4a5478', '#9db4ea', .9, 1.1], [6.6, '#5b7fb0', '#f0a878', '#ffb27a', 1.7, .95],
   [9, '#5f9cc9', '#cfe0dc', '#fff0d6', 2.5, 1.2], [15, '#5a96c6', '#d6e2d8', '#ffeccc', 2.5, 1.2], [18, '#50689e', '#f2a56c', '#ff9d5c', 2.1, 1],
-  [20, '#27346a', '#c46a6a', '#d98a8a', .9, .8], [21.5, '#111c3c', '#2f4068', '#8fa8e0', .5, .64], [24.01, '#0d1630', '#24365a', '#8fa8e0', .5, .62],
+  [20, '#27346a', '#c46a6a', '#d98a8a', 1.1, 1.05], [21.5, '#111c3c', '#33466f', '#9db4ea', .95, 1.15], [24.01, '#0d1630', '#2a3f68', '#9db4ea', .95, 1.15],
 ].map(([h, a, c, s, i, m]) => ({ h, a: color(a), c: color(c), s: color(s), i, m }));
 
 export function buildWorld(scene) {

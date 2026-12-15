@@ -44,11 +44,18 @@ export class View {
     const speed = p.car ? game.car(p.car).v : 0, quiet = this.options.calm;
     if (p.car && Math.abs(speed) > 2) { const to = l.a + (speed < -2 ? Math.PI : 0); input.yaw += Math.atan2(Math.sin(to - input.yaw), Math.cos(to - input.yaw)) * Math.min(1, dt * 2.2); }
     input.pitch = Math.max(-0.32, Math.min(0.95, input.pitch));
-    const want = p.car ? 9.5 + Math.abs(speed) * (quiet ? 0 : 0.14) : 5.6, pitch = input.pitch + (p.car ? 0.3 : 0.2);
+    const other = game.talkingTo && game.state.npcs[game.talkingTo];
+    if (other) {                                  // step aside so both faces are in the picture
+      const a = Math.atan2(other.x - p.x, other.z - p.z), to = a + 0.95;
+      p.a = a; other.a = a + Math.PI; input.pitch += (0 - input.pitch) * Math.min(1, dt * 4);
+      input.yaw += Math.atan2(Math.sin(to - input.yaw), Math.cos(to - input.yaw)) * Math.min(1, dt * 5);
+    }
+    const want = other ? 4.2 : p.car ? 9.5 + Math.abs(speed) * (quiet ? 0 : 0.14) : 5.6, pitch = input.pitch + (p.car ? 0.3 : 0.2);
     this.dist += (want - this.dist) * Math.min(1, dt * 4);
     const k = this.snap ? 1 : Math.min(1, dt * 14); this.snap = false;
-    this.at.x += (l.x - this.at.x) * k; this.at.z += (l.z - this.at.z) * k; this.at.y = p.car ? 1.5 : 1.75;
-    this.look(input.yaw, pitch, this.dist, p.car ? 0 : 0.55);
+    const gx = other ? (l.x + other.x) / 2 : l.x, gz = other ? (l.z + other.z) / 2 : l.z;
+    this.at.x += (gx - this.at.x) * (other ? Math.min(1, dt * 6) : k); this.at.z += (gz - this.at.z) * (other ? Math.min(1, dt * 6) : k); this.at.y = p.car ? 1.5 : other ? 1.15 : 1.75;
+    this.look(input.yaw, pitch, this.dist, p.car || other ? 0 : 0.55);
   }
   look(yaw, pitch, dist, shoulder = 0) {
     const s = Math.sin(yaw), c = Math.cos(yaw), cp = Math.cos(pitch), side = this.clear(this.at, -c, 0, s, shoulder);
