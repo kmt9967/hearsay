@@ -1,6 +1,6 @@
 {
   "name": "hearsay",
-  "version": "0.1.0",
+  "version": "0.5.0",
   "description": "An open-world game where the only wanted level is what people say about you.",
   "license": "MIT",
   "type": "module",
@@ -8,7 +8,8 @@
     "build": "node tools/build.mjs",
     "dev": "node tools/build.mjs --serve",
     "test": "node --test test/*.test.mjs",
-    "bots": "node tools/bots.mjs"
+    "bots": "node tools/bots.mjs",
+    "browser": "node test/browser.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
@@ -18,5 +19,9 @@
   "devDependencies": {
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.0"
-  }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": "github:kmt9967/hearsay"
 }
