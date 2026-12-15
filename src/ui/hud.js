@@ -59,12 +59,15 @@ export class Hud {
     else if (e.type === 'slept') this.toast(`You slept ${e.hours} hours. The town kept talking.`);
     else if (e.type === 'noticed') { this.say(e.id, 'Are you following me?', 'bad'); this.toast('They noticed you. Stay further back, and out of their eyes.', 'bad'); sound.play('bad'); }
     else if (e.type === 'salvage') { sound.play('click'); if (e.n < 3) this.toast('Ash, rope, broken glass. Keep looking.'); }
+    else if (e.type === 'paper') { const p = e.issue; this.toast(`The Bell: "${p.head}." ${p.sky}`.replace('?.', '?'), p.top === 'player' ? 'bad' : p.top ? 'good' : ''); }
+    else if (e.type === 'press') { const g = s.minds.juno.guilt.player; this.toast(`Juno Reyes is writing tomorrow's Bell. ${g >= 0.5 ? 'She means to print your name.' : g < 0.34 ? 'She does not think it was you.' : 'She has not made up her mind.'} The town reads it at eight.`, g >= 0.5 ? 'bad' : ''); }
     else if (e.type === 'morning') { sound.play('bell'); const d = Math.ceil((HEARING - s.t) / HOUR / 24); if (d > 0) this.toast(d > 1 ? `Morning of day ${e.day}. The hearing is on day 4 at noon.` : 'The hearing is today, at noon.'); }
   }
 
   update(yaw) {
     const { game, view } = this.app, s = game.state, you = s.player, ex = game.exposure(), left = Math.max(0, HEARING - s.t) / HOUR;
-    $('#time').textContent = `Day ${game.day()}, ${clock(game.hour())}`;
+    const sky = game.weather();
+    $('#time').textContent = `Day ${game.day()}, ${clock(game.hour())}`; $('#sky').hidden = sky.kind === 'clear'; $('#sky').textContent = sky.kind === 'fog' ? 'Fog: people see half as far' : 'Rain: people see less far';
     $('#left').textContent = left >= 24 ? `${Math.floor(left / 24)}d ${Math.floor(left % 24)}h to the hearing` : `${Math.floor(left)} hours to the hearing`;
     $('#money').textContent = s.money;
     const word = ex.chased ? 'Wanted on sight' : ex.warden > 0.75 ? 'Wardens have heard about you' : ex.people > 5 ? 'The whole street knows' : ex.people > 0 ? `${ex.people} could point at you` : 'Nobody fits you to anything';

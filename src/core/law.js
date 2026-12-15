@@ -20,12 +20,12 @@ export function heatOf(state, id, look) {
 const ARREST = 0.95;
 
 export function updateLaw(game, dt) {
-  const s = game.state, you = s.player, look = game.look();
+  const s = game.state, you = s.player, look = game.look(), { view } = game.weather();
   if (you.held || you.hidden || s.ended) { for (const id of WARDENS) s.npcs[id].chase = 0; return; }
   for (const id of WARDENS) {
     const w = s.npcs[id];
     if (w.inside) continue;
-    const d = dist(w, you), reach = w.chase > 0 ? 42 : game.isNight() ? 18 : 28, eye = d < reach && sees(w, you);
+    const d = dist(w, you), reach = (w.chase > 0 ? 42 : game.isNight() ? 18 : 28) * view, eye = d < reach && sees(w, you);
     if (w.chase > 0) {
       if (eye) { w.chase = 9; w.last = { x: you.x, z: you.z }; } else w.chase -= dt;
       const goal = eye ? you : w.last, gd = dist(w, goal);

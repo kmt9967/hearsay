@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0: weather and the morning paper (16 December 2026)
+
+- **The Saltmarrow Bell comes out at eight.** Juno Reyes prints what she believes: a name if she is sure enough, the strongest story she has heard, the mood of the jury and the weather. Everyone who reads it shifts a little. Reach her the evening before and the town hears your side at breakfast.
+- It changes how you win. Over 40 games each, a scripted detective who ignores the press is cleared 6 times, one who shows Juno the proof first is cleared 15 times.
+- **Rain and fog.** They follow from the seed. Witnesses and wardens see three quarters as far in rain and half as far in fog, so the weather is something to plan around.
+- A bot that accepted a job while standing at the door could wait for ever. Only the test bot was affected.
+
 ## 0.7.0: faces and streets (15 December 2026)
 
 - **People look like people.** Real proportions, faces, seven kinds of hair, beards, glasses, hats, scarves, aprons and bags, so you can tell all 22 apart across a street. Knees and elbows bend, coats swing, heads nod in conversation, and shadows follow the pose.

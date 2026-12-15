@@ -36,6 +36,14 @@ People also act on what they believe. An errand overrides their routine, and the
 
 If you stand close enough to overhear a suspect talking to a juror, or the juror likes you enough to mention it, you can tell others who is so keen to blame you. An innocent suspect who dislikes you may do the same thing, so it is a hint and not proof.
 
+## The morning paper
+
+At eight each morning Juno Reyes prints the Saltmarrow Bell from her own mind, with no script behind it. If she is at least 30% sure of a suspect (50% if it is you) she prints the name, and every reader moves a little towards it. How far depends on how open each of them is. She also prints the strongest story she has heard in the last day, which then exists in every head with her as its source, so the Wire can trace it. Win her over and the paper works for you. Ignore her and it may not.
+
+## Weather
+
+Rain and fog come from the seed. They scale how far people can see: 75% in rain, 50% in fog. That decides who witnesses what, and so what the town talks about.
+
 ## Memory
 
 Each person keeps up to eight memories of what you did to them: work done or botched, a lie, a gift, a car taken, being run over. Memories are separate from beliefs, so they are never gossip. The strongest one shapes how they greet you. Small kindnesses fade in a day or so; an injury lasts for days.

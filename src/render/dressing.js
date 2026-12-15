@@ -107,3 +107,19 @@ export function life(scene, rng) {
     birds.instanceMatrix.needsUpdate = true;
   };
 }
+
+/** Rain round the camera: one draw call, moved in the shader. */
+export function rainfall(scene) {
+  const N = 3600, pos = new Float32Array(N * 6), end = new Float32Array(N * 2), rng = { next: ((x) => () => (x = (x * 16807) % 2147483647) / 2147483647)(5) };
+  for (let k = 0; k < N; k++) { const x = rng.next() * 32, y = rng.next() * 18, z = rng.next() * 32; pos.set([x, y, z, x, y, z], k * 6); end[k * 2 + 1] = 1; }
+  const u = { uT: { value: 0 }, uEye: { value: new THREE.Vector3() }, uA: { value: 0 }, uC: { value: new THREE.Color() } };
+  const m = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('aEnd', new THREE.BufferAttribute(end, 1)), new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false,
+    vertexShader: `attribute float aEnd; uniform float uT; uniform vec3 uEye; varying float vA;
+      void main() { vec3 p = position; p.y -= uT * 21.; p.x -= uT * 2.5; p -= uEye; p = mod(p, vec3(32., 18., 32.)) - vec3(16., 9., 16.); vA = (1. - length(p.xz) / 16.) * (1. - aEnd * .55); p += uEye; p.y += aEnd * .62; p.x += aEnd * .07;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    fragmentShader: 'uniform float uA; uniform vec3 uC; varying float vA; void main() { gl_FragColor = vec4(uC, vA * uA * .85); }',
+  }));
+  m.frustumCulled = false; scene.add(m);
+  return (t, eye, amount, col) => { m.visible = amount > .02; if (!m.visible) return; u.uT.value = t % 576; u.uEye.value.copy(eye); u.uA.value = amount; u.uC.value.copy(col).lerp(new THREE.Color('#ffffff'), .45); };
+}

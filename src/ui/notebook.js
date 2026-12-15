@@ -8,7 +8,7 @@ import { MEMORY } from '../core/will.js';
 import { $, blame, chain, face, fill, first, h, list, stance } from './dom.js';
 import { drawMap, placeAt } from './map.js';
 
-export const PAGES = [['wire', 'The Wire'], ['jury', 'The Jury'], ['case', 'The Case'], ['work', 'Work'], ['map', 'Map']];
+export const PAGES = [['wire', 'The Wire'], ['jury', 'The Jury'], ['case', 'The Case'], ['work', 'Work'], ['bell', 'The Bell'], ['map', 'Map']];
 
 // Where each face sits on the Wire: people who trust each other drift together. Settled once, the same every time.
 const SPOT = (() => {
@@ -57,6 +57,11 @@ export class Notebook {
     });
     return [h('div', { class: 'net' }, h('svg', { viewBox: '0 0 700 450', role: 'group', 'aria-label': 'Who talks to whom' }, lines, news, people),
       h('p', { class: 'key' }, h('span', { class: 'n' }, '✕ blames you for the fire'), h('span', { class: 'y' }, '✓ would clear you'), h('span', { class: 'q' }, '? not met yet'), h('span', {}, 'Large: on the jury. Moving lines: the latest talk.'))), this.person(this.who)];
+  }
+  bell() {
+    const papers = this.app.game.state.papers ?? [];
+    if (!papers.length) return h('div', { class: 'paper' }, h('h2', {}, 'The Saltmarrow Bell'), h('p', {}, 'The next edition comes out at eight in the morning. Juno Reyes prints what she believes. Talk to her before then and the whole town reads it.'));
+    return [papers.map((p, i) => h('article', { class: `paper${i ? ' old' : ''}` }, h('h2', {}, 'The Saltmarrow Bell'), h('p', { class: 'date' }, `Day ${p.day}, morning edition. ${p.sky}`), h('h3', {}, p.head), h('p', {}, p.lead), p.stories.map((t) => h('p', {}, t)))), h('p', { class: 'hint' }, 'Juno Reyes writes the Bell. What she believes at eight in the morning is what the town reads.')];
   }
   person(id) {
     const s = this.app.game.state, p = BY_ID[id], met = s.met.includes(id), m = s.minds[id], g = this.app.game, where = plan(id, g.hour(), g.day()).place, b = blame(s, id);

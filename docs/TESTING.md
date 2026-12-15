@@ -4,7 +4,7 @@ Measured on 2026-12-15 on an Intel Core i5-8350U laptop with Intel UHD 620 graph
 
 Version 0.6.0.
 
-## Simulation tests: 26 of 26 pass
+## Simulation tests: 28 of 28 pass
 
 `npm test` checks, among other things, that the same seed and inputs give the same game, that nobody learns what they could not see or hear, that descriptions stop fitting when you change, that every door can be reached, and that saves load back exactly. Eight of them cover what people do on their own: carrying a word, working against you, asking for money, and remembering.
 
@@ -22,19 +22,18 @@ Version 0.6.0.
 
 The display runs at 60 Hz, so 16.7 ms is the best it can show. During the 0.6.0 runs the laptop had about 1.2 GB of memory free and a remote-desktop program was active, and some frames were dropped. An earlier 0.6.0 run was worse while driving (33.3 ms median, with pauses over a second). The scene and draw calls are the same in both versions, and one simulation step takes 0.04 ms on average, so we think the other load caused it. We have not repeated the test on a quiet machine.
 
-## Bots: 72 complete games
+## Bots (0.8.0)
 
-`npm run bots 24` plays 24 seeds with each of three scripted players.
+`npm run bots` plays whole games without a screen, about a second each.
 
-| Player | Result | Proof found | Jurors won |
-|---|---|---|---|
-| Does nothing | 24 exiled | 0 | 0 of 7 |
-| Only works for money | 24 exiled | 0 | 0 of 7 |
-| Investigates and makes friends | 9 justice, 15 exiled | 2.4 of 4 | 2.4 of 7 |
+| Player | Games | Cleared | Exiled | Jurors won, average |
+|---|---|---|---|---|
+| Idle: does nothing | 24 | 0 | 24 | 0 |
+| Worker: only takes jobs | 24 | 0 | 24 | 0 |
+| Detective: finds proof and shows it to jurors | 40 | 6 | 34 | 1.5 of 7 |
+| Press: the same, but shows the reporter first | 40 | 15 | 25 | 2.6 of 7 |
 
-Making friends matters: before this player learned to ask friends to speak for it, it won 5 of the same 24 games.
-
-So doing nothing never wins, and playing the case can. No bot was stuck for longer than 0.1 s.
+So doing nothing never wins, honest work alone never wins, and the morning paper is worth planning for. These are scripted players with one fixed plan each. They say little about how hard the game is for a person.
 
 ## Not tested
 

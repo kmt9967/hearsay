@@ -40,7 +40,7 @@ export class Bot {
   job() {
     const j = this.s.offers.find((q) => q.kind !== 'fare' && q.kind !== 'quiet'); if (!j) { this.g.jobs.refresh(); return; }
     this.g.jobs.accept(j.id);
-    while (this.s.job?.id === j.id && !this.s.ended) if (!this.go(() => this.g.jobs.target(), 2, 400, () => this.s.job?.id !== j.id) && this.s.job?.id === j.id) { this.g.jobs.fail('gave up'); }
+    while (this.s.job?.id === j.id && !this.s.ended) if (!this.go(() => this.g.jobs.target(), 2, 400, () => this.s.job?.id !== j.id) && this.s.job?.id === j.id) { this.g.jobs.fail('gave up'); } else this.wait(DT);   // let time pass, also when already at the door
   }
   /** One decision of a player who wants to win the trial. Returns false when there is nothing useful to do. */
   detect() {
@@ -56,7 +56,9 @@ export class Bot {
       this.talk('ivo', (o) => (o.find((q) => q.id === 'ivo') ?? o.find((q) => q.id === 'gift') ?? o.find((q) => q.id === 'drink'))?.id); return true;
     }
     const open = (j) => s.clues.filter((c) => !s.minds[j].shown.includes(c)).length;
-    const todo = JURORS.filter((j) => !s.npcs[j].inside && j !== s.culprit && open(j)).sort((a, b) => dist(s.npcs[a], s.player) / open(a) - dist(s.npcs[b], s.player) / open(b))[0];
+    // The press bot knows the trick: show the reporter your proof first, and let the morning paper do the talking.
+    const worth = (j) => open(j) * (j === 'juno' ? 4 : 1);
+    const todo = (this.style === 'press' ? ['juno', ...JURORS] : JURORS).filter((j) => !s.npcs[j].inside && j !== s.culprit && open(j)).sort((a, b) => dist(s.npcs[a], s.player) / worth(a) - dist(s.npcs[b], s.player) / worth(b))[0];
     if (todo) { this.talk(todo, (o) => {
       const proof = o.find((q) => /^(show|alibi|heard):|^pay$/.test(q.id)); if (proof) return proof.id;
       if (o.some((q) => q.id === 'word')) return `word:${wordTargets(s, todo).sort((a, b) => s.minds[b].guilt.player - s.minds[a].guilt.player)[0]}`;
@@ -86,7 +88,7 @@ export class Bot {
 }
 if (process.argv[1]?.endsWith('bots.mjs')) {
   const n = +(process.argv[2] ?? 10);
-  for (const style of ['idle', 'worker', 'detective']) {
+  for (const style of ['idle', 'worker', 'detective', 'press']) {
     const t0 = performance.now(), runs = [];
     for (let seed = 1; seed <= n; seed++) runs.push(new Bot(seed * 7919, style).play());
     const mean = (k) => (runs.reduce((a, r) => a + r[k], 0) / n).toFixed(2), count = {};

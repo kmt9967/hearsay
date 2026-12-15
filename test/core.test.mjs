@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { weather } from '../src/core/weather.js';
 import { Game, HEARING } from '../src/core/game.js';
 import { CAST, JURORS, SUSPECTS } from '../src/core/cast.js';
 import { BUILDINGS, DOORS, collide, route, sees } from '../src/core/city.js';
@@ -157,4 +158,26 @@ test('letters and rounds can be finished', () => {
 test('a save from the first version still opens', () => {
   const s = JSON.parse(new Game(4).save()); s.version = 1; delete s.errands; delete s.heard; delete s.willClock; for (const m of Object.values(s.minds)) delete m.past;
   const g = Game.load(JSON.stringify(s)); run(g, 60); assert.equal(g.state.version, 2);
+});
+
+test('weather comes from the seed, starts clear, and shortens how far people see', () => {
+  const kinds = new Set();
+  for (let seed = 1; seed < 40; seed++) {
+    for (let h = 8; h < 84; h += 0.25) {
+      const w = weather(seed, h); kinds.add(w.kind); assert.deepEqual(w, weather(seed, h));
+      if (h < 12) assert.equal(w.kind, 'clear');
+      assert.ok(w.view >= 0.5 && w.view <= 1 && w.rain >= 0 && w.rain <= 1 && w.fog >= 0 && w.fog <= 1);
+      const next = weather(seed, h + 0.01); assert.ok(Math.abs(next.view - w.view) < 0.06, `jumps at ${h}`);
+    }
+  }
+  assert.deepEqual([...kinds].sort(), ['clear', 'fog', 'rain']);
+});
+
+test('the morning paper prints what Juno believes and moves its readers', () => {
+  const run = (guilt) => { const g = new Game(11); g.state.t = 32 * 20 - 0.5; for (const n in g.state.minds.juno.guilt) g.state.minds.juno.guilt[n] = n === guilt ? 0.8 : 0.05; const was = g.state.minds.odile.guilt[guilt]; g.update(0.25); g.update(0.25); g.update(0.25); return { p: g.state.papers[0], was, now: g.state.minds.odile.guilt[guilt], g }; };
+  const bad = run('player'), good = run('vane');
+  assert.equal(bad.p.top, 'player'); assert.ok(bad.now > bad.was); assert.match(bad.p.head, /Newcomer/);
+  assert.equal(good.p.top, 'vane'); assert.ok(good.now > good.was); assert.match(good.p.head, /Vane/);
+  assert.equal(bad.p.stories.length >= 1, true); assert.ok(bad.p.sky.length > 5);
+  for (const m of Object.values(good.g.state.minds)) assert.ok(Math.abs(Object.values(m.guilt).reduce((a, b) => a + b, 0) - 1) < 1e-6);
 });

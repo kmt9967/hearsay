@@ -34,7 +34,7 @@ npm install
 npm run dev        # http://localhost:5178
 npm run build      # writes dist/, which any static host can serve
 npm test           # simulation tests
-npm run bots 24    # 72 complete games played by scripted players
+npm run bots 24    # 96 complete games played by scripted players
 npm run browser    # plays the built game in real Chrome and measures frame times
 ```
 

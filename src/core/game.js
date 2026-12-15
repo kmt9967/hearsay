@@ -9,6 +9,8 @@ import { chased, heatOf, updateLaw, WARDENS } from './law.js';
 import { Jobs } from './jobs.js';
 import { Case } from './case.js';
 import { remember, scheme, updateWill } from './will.js';
+import { weather } from './weather.js';
+import { printPaper } from './paper.js';
 
 export const HOUR = 20;                     // seconds of play per hour in town
 export const START = 8 * HOUR;              // 08:00 on day 1
@@ -31,7 +33,7 @@ export function newState(seed) {
     cars: CARS.map(([id, i, j, paint, owner]) => ({ id, x: ROAD + i * PITCH + 9, z: ROAD + j * PITCH + PITCH - ROAD + 4.2, a: Math.PI / 2, v: 0, paint, owner, taken: false })),
     traffic: Array.from({ length: 7 }, (_, k) => ({ id: `t${k}`, i: k % NX, j: (k * 2) % NZ, d: k % 4, u: 0, x: 0, z: 0, a: 0, v: 0, paint: PAINTS[k % PAINTS.length] })),
     npcs: newPeople(rng), minds: newMinds(rng, culprit), met: ['odile'], met2: {}, facts: {}, nextFact: 1, nextJob: 1, gossipClock: 0,
-    offers: [], job: null, clues: [], alibis: [], tail: {}, tailed: [], tailing: null, notice: 0, salvage: 0, errands: {}, heard: [], willClock: 0,
+    offers: [], job: null, clues: [], alibis: [], tail: {}, tailed: [], tailing: null, notice: 0, salvage: 0, errands: {}, heard: [], willClock: 0, papers: [],
     flags: {}, stats: { jobs: 0, arrests: 0, rumours: 0, knocks: 0, walked: 0, driven: 0 }, seq: rng.s,
   };
 }
@@ -49,9 +51,11 @@ export class Game {
   emit(type, data = {}) { this.events.push({ type, t: this.state.t, ...data }); if (this.events.length > 400) this.events.splice(0, 200); }
   drain() { const e = this.events; this.events = []; return e; }
 
+  HOUR = HOUR;
   hour() { return (this.state.t / HOUR) % 24; }
   day() { return Math.floor(this.state.t / HOUR / 24) + 1; }
   isNight() { const h = this.hour(); return h >= 20.5 || h < 5.5; }
+  weather() { return weather(this.state.seed, this.state.t / HOUR); }
   car(id) { return this.state.cars.find((c) => c.id === id); }
   /** What a passer-by could say you look like. */
   look() { const p = this.state.player; return { coat: p.coat, paint: p.car ? this.car(p.car).paint : null }; }
@@ -75,7 +79,7 @@ export class Game {
     this.case.update(dt);
     this.checkKnocks();
     const now = Math.floor(s.t / HOUR);
-    if (now !== before) { fade(s, 1); if (now % 5 === 0 && !s.job) this.jobs.refresh(); if (now % 24 === 8) this.emit('morning', { day: this.day() }); if (now % 24 === 14) scheme(this); }
+    if (now !== before) { fade(s, 1); if (now % 5 === 0 && !s.job) this.jobs.refresh(); if (now % 24 === 8) { this.emit('morning', { day: this.day() }); printPaper(this); } if (now % 24 === 14) scheme(this); if (now % 24 === 17) this.emit('press'); }
     if (s.flags.fledAt && !chased(s) && s.t - s.flags.fledAt > 12) { witness(this, 'fled', s.player); s.flags.fledAt = 0; }
     if (s.t >= HEARING) this.finish();
     s.seq = this.rng.s;

@@ -18,7 +18,7 @@ export class Sound {
     const n = c.sampleRate * 2, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
-    this.sea = this.loop('lowpass', 420, 0); this.wind = this.loop('bandpass', 700, 0); this.tyres = this.loop('bandpass', 1500, 0);
+    this.sea = this.loop('lowpass', 420, 0); this.wind = this.loop('bandpass', 700, 0); this.tyres = this.loop('bandpass', 1500, 0); this.rain = this.loop('highpass', 2600, 0); this.patter = this.loop('bandpass', 900, 0);
     this.engine = c.createOscillator(); this.engine.type = 'sawtooth'; this.engineGain = c.createGain(); this.engineGain.gain.value = 0;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 340;
     this.engine.connect(f).connect(this.engineGain).connect(this.fx); this.engine.start();
@@ -92,6 +92,7 @@ export class Sound {
     const car = p.car && playing ? game.car(p.car) : null, v = car ? Math.abs(car.v) : 0, shore = Math.max(0, Math.min(1, (p.z - 120) / 150));
     set(this.engineGain.gain, car ? 0.05 + v * 0.0022 : 0); set(this.engine.frequency, 42 + v * 5.2 + (v % 7) * 2.4, 0.06); set(this.tyres.g.gain, v * 0.0022);
     set(this.sea.g.gain, (0.05 + 0.17 * shore) * (0.75 + 0.25 * Math.sin(now * 0.55)), 0.4); set(this.wind.g.gain, 0.012 + 0.008 * Math.sin(now * 0.21), 0.5);
+    const wet = game.weather().rain; set(this.rain.g.gain, wet * 0.045, 0.6); set(this.patter.g.gain, wet * 0.05, 0.6);
     if (playing && !car) {
       this.pace = (this.pace ?? 0) + Math.hypot(p.vx, p.vz) * dt;
       if (this.pace > 1.35) { this.pace = 0; this.play('step'); }

@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILDINGS, DEPTH, DOORS, NODES, NX, NZ, PLACES, SHORE, WIDTH, blockRect } from '../core/city.js';
 import { Rng } from '../core/rng.js';
 import { Builder, color } from './builder.js';
-import { dress, life, signs, tree } from './dressing.js';
+import { dress, life, rainfall, signs, tree } from './dressing.js';
 import { facade, radial, seaMaterial, shared, skyMaterial } from './materials.js';
 
 const WALLS = {
@@ -136,7 +136,7 @@ export function buildWorld(scene) {
   for (const g of b.pieces(66)) { const m = new THREE.Mesh(g, walls); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; town.add(m); }
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 700, 60, 46).rotateX(-Math.PI / 2).translate(WIDTH / 2, -1.1, SHORE + 349), seaMaterial());
   const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 24, 12), skyMaterial());
-  const lampLight = lamps(scene), alive = life(scene, new Rng(8)), hemi = new THREE.HemisphereLight('#fff', '#556', 1), sun = new THREE.DirectionalLight('#fff', 2);
+  const lampLight = lamps(scene), alive = life(scene, new Rng(8)), rain = rainfall(scene), wet = color('#8d949c'), hemi = new THREE.HemisphereLight('#fff', '#556', 1), sun = new THREE.DirectionalLight('#fff', 2);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0012; sun.shadow.normalBias = .06;
   Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 190 });
   scene.fog = new THREE.Fog('#8aa', 70, 330);
@@ -145,16 +145,19 @@ export function buildWorld(scene) {
 
   return {
     sun,
-    update(hour, t, focus) {
+    update(hour, t, focus, eye, sky0) {
       let k = 0; while (KEYS[k + 1].h <= hour) k++;
       const A = KEYS[k], B = KEYS[k + 1], f = (hour - A.h) / (B.h - A.h), mix = (n) => A[n] + (B[n] - A[n]) * f;
       top.lerpColors(A.a, B.a, f); low.lerpColors(A.c, B.c, f);
+      const w = sky0 ?? { rain: 0, fog: 0 }, dull = Math.min(1, w.rain * .6 + w.fog * .8), lum = (low.r + low.g + low.b) / 3;
+      const grey = wet.clone().multiplyScalar(Math.min(1.1, lum * 1.5 + .04)); top.lerp(grey, dull); low.lerp(grey, dull);
+      scene.fog.near = 70 - 64 * w.fog - 36 * w.rain; scene.fog.far = 330 - 262 * w.fog - 120 * w.rain;
       sky.material.uniforms.uTop.value.copy(top); sky.material.uniforms.uLow.value.copy(low); scene.fog.color.copy(low);
       sea.material.uniforms.uSky.value.copy(low); sea.material.uniforms.uDeep.value.copy(top).multiplyScalar(.42);
-      sun.color.lerpColors(A.s, B.s, f); sun.intensity = mix('i');
+      sun.color.lerpColors(A.s, B.s, f); sun.intensity = mix('i') * (1 - .78 * dull);
       hemi.color.copy(top).lerp(low, .4).lerp(white, .45); hemi.groundColor.copy(low).multiplyScalar(.5); hemi.intensity = mix('m') * 1.5;
       const n = hour < 5 || hour > 20.5 ? 1 : hour < 7 ? 1 - (hour - 5) / 2 : hour > 17.8 ? (hour - 17.8) / 2.7 : 0;
-      shared.uNight.value = n; shared.uTime.value = t; lampLight(n); alive(t, low, n);
+      shared.uNight.value = n; shared.uTime.value = t; lampLight(n); alive(t, low, n); if (eye) rain(t, eye, w.rain, low);
       const day = hour > 5.5 && hour < 20.5, q = day ? (hour - 5.5) / 15 : ((hour + 3.5) % 24) / 9, a = Math.PI * (.1 + .8 * q);
       const sx = Math.round(focus.x / 2) * 2, sz = Math.round(focus.z / 2) * 2;
       sun.target.position.set(sx, 0, sz); sun.position.set(sx + Math.cos(a) * 75, 32 + Math.sin(a) * 55, sz + 42);

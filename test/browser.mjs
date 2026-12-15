@@ -39,7 +39,7 @@ await step('takes a job from the notebook and finishes it', async () => {
 });
 await step('frame times on foot', async () => { await page.keyboard.down('w'); perf.walk = await frames(8000); await page.keyboard.up('w'); return JSON.stringify(perf.walk); });
 await step('drives the van', async () => {
-  await get(() => { const s = hearsay.game.state, v = hearsay.game.car('van'); Object.assign(s.player, { x: v.x, z: v.z - 2.4 }); }); await page.waitForTimeout(400);
+  await get(() => { const s = hearsay.game.state, v = hearsay.game.car('van'); Object.assign(s.player, { x: v.x, z: v.z - 2.4 }); }); await until(() => hearsay.hud.list.some((a) => a.id === 'car:van'), 15000);
   const i = await get(() => hearsay.hud.list.findIndex((a) => a.id === 'car:van')); await page.keyboard.press(String(i + 1)); assert.equal(await get(() => hearsay.game.state.player.car), 'van');
   await page.keyboard.down('w'); await page.waitForTimeout(1200); perf.drive = await frames(6000); await page.keyboard.up('w'); await shot('drive'); return JSON.stringify(perf.drive);
 });
@@ -48,7 +48,7 @@ await step('wardens give chase to a fitting description', async () => {
   await get(() => { const s = hearsay.game.state, w = s.npcs.w3, p = s.player; Object.assign(w, { inside: false, x: p.x + 9, z: p.z, path: null }); s.minds.w3.beliefs.fx = { kind: 'theft', sev: 3, good: false, conf: 1, t: s.t, src: 'pell', hops: 1, who: null, coat: p.coat, paint: null }; });
   await until(() => hearsay.game.exposure().chased, 5000); await page.waitForTimeout(350); await shot('chase');
 });
-await step('saves, reloads and continues', async () => { await get(() => { hearsay.game.state.money = 321; for (const w of ['w1', 'w2', 'w3', 'w4']) hearsay.game.state.npcs[w].chase = 0; hearsay.save(); }); await page.reload(); await until(() => window.hearsay?.now === 'title'); await page.getByRole('button', { name: 'Continue' }).click(); await until(() => hearsay.now === 'play'); assert.equal(await get(() => hearsay.game.state.money), 321); });
+await step('saves, reloads and continues', async () => { await get(() => { hearsay.game.state.money = 321; delete hearsay.game.state.minds.w3.beliefs.fx; for (const w of ['w1', 'w2', 'w3', 'w4']) hearsay.game.state.npcs[w].chase = 0; hearsay.save(); }); await page.reload(); await until(() => window.hearsay?.now === 'title'); await page.getByRole('button', { name: 'Continue' }).click(); await until(() => hearsay.now === 'play'); assert.equal(await get(() => hearsay.game.state.money), 321); });
 await step('reaches the hearing', async () => { await get(() => { hearsay.game.state.t = 84 * 20 - 1; }); await until(() => hearsay.now === 'end', 8000); await page.waitForTimeout(11000); await shot('hearing'); });
 await step('no errors in the console', async () => assert.deepEqual(errors, []));
 await browser.close(); server.close();

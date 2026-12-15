@@ -86,7 +86,7 @@ export class View {
   }
   draw(game, dt, now) {
     this.people.update(game, dt, now); this.cars.update(game, dt);
-    this.world.update(game.hour(), now, this.at);
+    this.world.update(game.hour(), now, this.at, this.camera.position, game.weather());
     this.gl.shadowMap.needsUpdate = this.odd = !this.odd;                        // shadows at half rate: nobody sees it, the graphics chip does
     this.gl.render(this.scene, this.camera);
   }

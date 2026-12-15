@@ -64,11 +64,11 @@ export function witness(game, kind, at, extra = {}) {
   const s = game.state, k = KINDS[kind];
   const fact = { id: `f${s.nextFact++}`, kind, t: s.t, x: at.x, z: at.z, coat: s.player.coat, paint: game.look().paint ?? null, ...extra };
   s.facts[fact.id] = fact;
-  const seenBy = [];
+  const seenBy = [], { view } = game.weather();
   for (const p of CAST) {
     const n = s.npcs[p.id];
     if (n.inside || n.riding) continue;
-    const d = dist(n, at), reach = (game.isNight() ? 16 : 30) * (0.7 + 0.5 * p.sharp);
+    const d = dist(n, at), reach = (game.isNight() ? 16 : 30) * (0.7 + 0.5 * p.sharp) * view;
     if (p.id !== extra.victim && (d > reach || !sees(n, at))) continue;
     const close = d < 6 || (d < 14 && s.met.includes(p.id));
     const conf = clamp((1 - d / (reach * 1.4)) * (0.55 + 0.5 * p.sharp), 0.2, 1);
