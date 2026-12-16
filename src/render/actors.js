@@ -144,7 +144,7 @@ export class People {
       this.place(i, n, dt, { hide: n.inside || !!n.riding, down: n.down > 0, wave });
     });
     if (this.coat !== s.player.coat) this.paint('iCoat', me, COAT[(this.coat = s.player.coat)]);
-    this.place(me, s.player, dt, { hide: !!s.player.car, wave: s.player.cargo ? .8 : 0 });
+    this.place(me, s.player, dt, { hide: !!s.player.car || s.player.hidden, wave: s.player.cargo ? .8 : 0 });
     for (const a of Object.values(this.attr)) a.needsUpdate = true;
     this.mesh.count = this.seen; this.mesh.instanceMatrix.needsUpdate = true;
   }

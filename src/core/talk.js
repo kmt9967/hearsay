@@ -13,7 +13,7 @@ export function retell(id, b) {
   const who = b.who === 'player' ? 'you' : b.paint ? `somebody in a ${b.paint} car` : `somebody in a ${b.coat} coat`;
   const src = b.src === 'saw' ? 'I saw it myself' : b.src === 'player' ? 'you told me' : `${BY_ID[b.src].name} told me`;
   const size = b.sev >= 4 ? ' It was the worst thing I ever heard of.' : '';
-  const t = KINDS[b.kind].text, text = who === 'you' ? t.replace(/^is /, 'are ').replace('was ', 'were ').replace('their', 'your').replace('theirs', 'yours') : t;
+  const t = KINDS[b.kind].text, text = who === 'you' ? t.replace(/^is /, 'are ').replace(/^was /, 'were ').replace('their', 'your').replace('theirs', 'yours') : t;
   return `${src}: ${who} ${text}.${size}`;
 }
 export const worstAbout = (state, id, look) => Object.entries(state.minds[id].beliefs)

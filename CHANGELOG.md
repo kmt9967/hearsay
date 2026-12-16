@@ -5,6 +5,7 @@
 - Speech bubbles and names no longer cover each other.
 - People say different things when they have no news, and three witnesses no longer shout the same words.
 - "You took a car that were not yours" now reads correctly.
+- The same for "you were moving a crate", and your own figure no longer stands in the picture when it should be hidden, such as on the title screen.
 - The marker disappears once you are standing on it.
 
 ## 0.9.1: continuing at the wheel (16 December 2026)
