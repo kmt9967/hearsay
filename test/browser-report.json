@@ -1,38 +1,38 @@
 {
- "date": "2026-12-16T00:32:32.937Z",
+ "date": "2026-12-16T00:39:07.963Z",
  "cpu": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
  "memoryGB": 7.9,
  "viewport": "1920x1080",
  "perf": {
   "walk": {
-   "frames": 481,
+   "frames": 480,
    "median": 16.7,
-   "p95": 17.1,
-   "p99": 17.3,
-   "calls": 25,
-   "triangles": 60173,
+   "p95": 16.9,
+   "p99": 17.2,
+   "calls": 17,
+   "triangles": 30963,
    "scale": 1,
    "pixelRatio": 1.0000000298023224
   },
   "drive": {
-   "frames": 360,
-   "median": 16.7,
-   "p95": 17.1,
-   "p99": 17.2,
-   "calls": 23,
-   "triangles": 75379,
-   "scale": 1,
-   "pixelRatio": 1.0000000298023224
+   "frames": 117,
+   "median": 16.8,
+   "p95": 83.4,
+   "p99": 250.3,
+   "calls": 43,
+   "triangles": 203785,
+   "scale": 0.85,
+   "pixelRatio": 0.850000025331974
   },
   "night": {
-   "frames": 301,
+   "frames": 176,
    "median": 16.7,
-   "p95": 17.2,
-   "p99": 17.3,
-   "calls": 50,
-   "triangles": 223471,
-   "scale": 1,
-   "pixelRatio": 1.0000000298023224
+   "p95": 83.4,
+   "p99": 100.5,
+   "calls": 36,
+   "triangles": 112404,
+   "scale": 0.85,
+   "pixelRatio": 0.850000025331974
   }
  },
  "results": [
@@ -64,17 +64,17 @@
   {
    "name": "frame times on foot",
    "ok": true,
-   "note": "{\"frames\":481,\"median\":16.7,\"p95\":17.1,\"p99\":17.3,\"calls\":25,\"triangles\":60173,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+   "note": "{\"frames\":480,\"median\":16.7,\"p95\":16.9,\"p99\":17.2,\"calls\":17,\"triangles\":30963,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
   },
   {
    "name": "drives the van",
    "ok": true,
-   "note": "{\"frames\":360,\"median\":16.7,\"p95\":17.1,\"p99\":17.2,\"calls\":23,\"triangles\":75379,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+   "note": "{\"frames\":117,\"median\":16.8,\"p95\":83.4,\"p99\":250.3,\"calls\":43,\"triangles\":203785,\"scale\":0.85,\"pixelRatio\":0.850000025331974}"
   },
   {
    "name": "evening and night look right",
    "ok": true,
-   "note": "{\"frames\":301,\"median\":16.7,\"p95\":17.2,\"p99\":17.3,\"calls\":50,\"triangles\":223471,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+   "note": "{\"frames\":176,\"median\":16.7,\"p95\":83.4,\"p99\":100.5,\"calls\":36,\"triangles\":112404,\"scale\":0.85,\"pixelRatio\":0.850000025331974}"
   },
   {
    "name": "the harbour by day",
@@ -99,7 +99,7 @@
   {
    "name": "options: new key, big text, contrast, colours and slow town",
    "ok": true,
-   "note": "town speed 0.49"
+   "note": "town speed 0.50"
   },
   {
    "name": "reaches the hearing",

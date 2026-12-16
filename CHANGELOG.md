@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Speech bubbles and names no longer cover each other.
+- People say different things when they have no news, and three witnesses no longer shout the same words.
+- "You took a car that were not yours" now reads correctly.
+- The marker disappears once you are standing on it.
+
 ## 0.9.1: continuing at the wheel (16 December 2026)
 
 - Fixed: a game saved while driving froze when it was continued. The camera asked where the car was before any car had been placed. Your saved game is not damaged and works again in this version. A new browser check covers it.

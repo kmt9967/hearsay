@@ -38,7 +38,7 @@ export function chain(state, id, fact) {
   }
   return out;
 }
-export const deed = (kind) => KINDS[kind].text.replace('theirs', 'yours').replace('their', 'your').replace(/^is /, 'are ').replace('was ', 'were ');
+export const deed = (kind) => KINDS[kind].text.replace('theirs', 'yours').replace('their', 'your').replace(/^is /, 'are ').replace(/^was /, 'were ');
 
 /** A small drawn portrait in the person's own colours. */
 export function face(id, size = 56) {

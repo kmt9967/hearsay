@@ -8,6 +8,11 @@ import { $, blame, clock, deed, fill, first, h, list } from './dom.js';
 import { drawMini, inSight } from './map.js';
 
 const LABELS = 9;
+const SAW = { knock: ['Watch where you drive!', 'Somebody help them!', 'I saw who that was!'], any: ['Hey! I saw that!', 'What do you think you are doing?', 'Did you see that?'] };
+const SMALL = { rain: ['Wet again.', 'My shoes will never dry.', 'Good day for ducks.'], fog: ['I can hardly see the quay.', 'Mind how you go in this fog.', 'Somebody is out there. I think.'], any: ['Cold one today.', 'How is your mother?', 'Bread has gone up again.', 'Still no ferry, then.', 'You look tired.', 'Business is slow.', 'See you at the gardens?'] };
+/** What two people say when neither has news. */
+function smallTalk(game, id) { const lines = [...(SMALL[game.weather().kind] ?? []), ...SMALL.any]; return lines[(CAST.findIndex((p) => p.id === id) * 5 + Math.floor(game.state.t / 9)) % lines.length]; }
+
 export class Hud {
   constructor(app) {
     this.app = app; this.bubbles = new Map(); this.holding = null; this.sel = 0; this.ids = '';
@@ -24,11 +29,11 @@ export class Hud {
   /** Turns what happened in the simulation into words, speech and sound. */
   hear(e) {
     const { game, sound } = this.app, s = game.state, you = s.player;
-    const close = (id) => dist(s.npcs[id], you), name = (id) => (s.met.includes(id) ? first(id) : 'a stranger');
+    const close = (id) => dist(s.npcs[id], you), name = (id) => (s.met.includes(id) ? first(id) : 'a stranger'), cap = (t) => t[0].toUpperCase() + t.slice(1);
     if (e.type === 'act') {
       const n = e.seenBy.length, who = [...new Set(e.seenBy.map(name))];
       if (e.good) { if (n) this.toast(`${list(who)} saw you do a good turn.`, 'good'); else if (e.kind === 'delivery') this.toast('Nobody saw you do it. Good deeds only count when they are seen.'); return; }
-      if (n) { this.toast(`You ${deed(e.kind)}. ${list(who)} saw it.`, 'bad'); sound.play('seen'); for (const id of e.seenBy.slice(0, 3)) this.say(id, e.kind === 'knock' ? 'Watch where you drive!' : 'Hey! I saw that!', 'bad'); } else this.toast(`You ${deed(e.kind)}. Nobody saw.`, 'good');
+      if (n) { this.toast(`You ${deed(e.kind)}. ${cap(list(who))} saw it.`, 'bad'); sound.play('seen'); for (const id of e.seenBy.slice(0, 3)) this.say(id, SAW[e.kind === 'knock' ? 'knock' : 'any'][e.seenBy.indexOf(id)], 'bad'); } else this.toast(`You ${deed(e.kind)}. Nobody saw.`, 'good');
     } else if (e.type === 'gossip') {
       const d = close(e.a); if (d > 30) return;
       const b = e.said?.belief, near = d < 10, fire = Math.abs(e.shift) > 0.015;
@@ -36,7 +41,7 @@ export class Hud {
       if (!near) return this.say(e.a, '...', '', 2.4);
       if (b) this.say(e.a, b.who === 'player' ? `You know who ${KINDS[b.kind].text}? Them.` : `Someone in a ${b.paint ? `${b.paint} car` : `${b.coat} coat`} ${KINDS[b.kind].text}.`, b.good ? 'good' : 'bad');
       else if (fire) this.say(e.a, e.shift > 0 ? 'It was the newcomer. Everyone says so.' : `I am not so sure about the fire. I think of ${first(blame(s, e.a).top) === 'you' ? 'someone else' : first(blame(s, e.a).top)}.`, e.shift > 0 ? 'bad' : 'good');
-      else this.say(e.a, 'Cold one today.', '', 2.4);
+      else this.say(e.a, smallTalk(game, e.a), '', 2.4);
     } else if (e.type === 'report' && close(e.id) < 34) { this.say(e.id, 'Warden! A word about something I heard...', 'bad'); this.toast(`${name(e.id)} is talking to a warden.`, 'bad'); sound.play('seen'); }
     else if (e.type === 'approach') {
       this.say(e.id, e.text, { warn: 'good', tip: 'good' }[e.kind] ?? 'bad', 6.5); if (e.kind !== 'warn' && e.kind !== 'tip') sound.play('seen');
@@ -133,11 +138,13 @@ export class Hud {
       if (at.behind) { e.hidden = true; return; }
       const text = b ? b.text : met ? first(p.id) : p.role, cls = `label ${b ? `talk ${b.mood}` : met ? (JURORS.includes(p.id) ? (blame(s, p.id).clears ? 'juror y' : 'juror n') : '') : 'new'}`;
       if (e.className !== cls) e.className = cls; if (e.textContent !== text) e.textContent = text;
-      let y = at.y; for (const u of used) if (Math.abs(u.x - at.x) < 120 && Math.abs(u.y - y) < 26) y = u.y - 28;
-      used.push({ x: at.x, y }); e.hidden = false; e.style.transform = `translate(-50%,-100%) translate(${at.x.toFixed(1)}px,${y.toFixed(1)}px)`; e.style.opacity = b ? 1 : Math.max(0.25, 1.3 - d / 13);
+      e.hidden = false;
+      const w = e.offsetWidth / 2 + 4, tall = e.offsetHeight + 4; let y = at.y;
+      for (let k = 0, hit; k < 8 && (hit = used.find((u) => Math.abs(u.x - at.x) < u.w + w && y > u.y - u.tall && y - tall < u.y)); k++) y = hit.y - hit.tall;
+      used.push({ x: at.x, y, w, tall }); e.style.transform = `translate(-50%,-100%) translate(${at.x.toFixed(1)}px,${y.toFixed(1)}px)`; e.style.opacity = b ? 1 : Math.max(0.25, 1.3 - d / 13);
     });
     for (let i = near.length; i < LABELS; i++) this.labels[i].hidden = true;
-    const goal = this.app.goal(); this.marker.hidden = !goal; if (!goal) return;
+    const goal = this.app.goal(), there = goal && dist(goal, you) < 2.5; this.marker.hidden = !goal || there; if (!goal || there) return;
     const q = view.toScreen(goal.x, 3.4, goal.z), m = 46; let { x, y } = q;
     if (q.behind) { x = innerWidth - x; y = innerHeight; }
     x = Math.max(m, Math.min(innerWidth - m, x)); y = Math.max(90, Math.min(innerHeight - 150, y));
