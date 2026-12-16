@@ -8,9 +8,9 @@ Version 0.6.0.
 
 `npm test` checks, among other things, that the same seed and inputs give the same game, that nobody learns what they could not see or hear, that descriptions stop fitting when you change, that every door can be reached, and that saves load back exactly. Eight of them cover what people do on their own: carrying a word, working against you, asking for money, and remembering.
 
-## Browser playthrough: 16 of 16 pass
+## Browser playthrough: 17 of 17 pass
 
-`npm run build && npm run browser` opens the built game in real Chrome, with key presses and clicks. It starts a game, walks, talks, opens every notebook page, finishes a job, drives, is chased, saves, reloads and reaches the hearing. Some steps set up the scene directly (the time of day, a warden's belief) so the run stays short. The full record is in `test/browser-report.json`.
+`npm run build && npm run browser` opens the built game in real Chrome, with key presses and clicks. It starts a game, walks, talks, opens every notebook page, finishes a job, drives, is chased, saves and reloads both on foot and at the wheel, and reaches the hearing. Some steps set up the scene directly (the time of day, a warden's belief) so the run stays short. The full record is in `test/browser-report.json`.
 
 ### Frame times at 1920x1080, high quality (0.9.0)
 

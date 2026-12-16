@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1: continuing at the wheel (16 December 2026)
+
+- Fixed: a game saved while driving froze when it was continued. The camera asked where the car was before any car had been placed. Your saved game is not damaged and works again in this version. A new browser check covers it.
+
 ## 0.9.0: Lantern Night, and more ways to play (16 December 2026)
 
 - **Lantern Night.** On the second evening the town gathers in Lantern Gardens. Whoever is surest it was you speaks against you, and whoever likes you most speaks for you. You may take the step once, with proof or without, and everybody in earshot makes up their own mind. Nobody's part is scripted: it follows from what they believe by then.

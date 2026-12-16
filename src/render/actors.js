@@ -165,12 +165,13 @@ export class Cars {
     this.lights = new THREE.InstancedMesh(lights, new THREE.MeshBasicMaterial({ vertexColors: true }), n);
     this.mesh.frustumCulled = this.lights.frustumCulled = false;
     scene.add(this.mesh, this.lights);
-    this.M = new THREE.Matrix4(); this.C = new THREE.Color(); this.seen = []; this.at = [];
+    this.M = new THREE.Matrix4(); this.C = new THREE.Color(); this.seen = [];
+    this.at = [...game.state.cars, ...game.state.traffic].map(({ x, z, a }) => ({ x, z, a }));   // the camera asks before the first picture, when a saved game starts at the wheel
   }
   update(game, dt) {
     const s = game.state, k = Math.min(1, dt * 18);
     [...s.cars, ...s.traffic].forEach((c, i) => {
-      const l = (this.at[i] ??= { x: c.x, z: c.z, a: c.a });
+      const l = this.at[i];
       if (Math.hypot(c.x - l.x, c.z - l.z) > 8) Object.assign(l, { x: c.x, z: c.z, a: c.a });
       l.x += (c.x - l.x) * k; l.z += (c.z - l.z) * k; l.a += Math.atan2(Math.sin(c.a - l.a), Math.cos(c.a - l.a)) * k;
       this.M.makeRotationY(l.a).setPosition(l.x, 0.02, l.z); this.mesh.setMatrixAt(i, this.M); this.lights.setMatrixAt(i, this.M);

@@ -57,6 +57,12 @@ await step('wardens give chase to a fitting description', async () => {
   await until(() => hearsay.game.exposure().chased, 5000); await page.waitForTimeout(350); await shot('chase');
 });
 await step('saves, reloads and continues', async () => { await get(() => { hearsay.game.state.money = 321; delete hearsay.game.state.minds.w3.beliefs.fx; for (const w of ['w1', 'w2', 'w3', 'w4']) hearsay.game.state.npcs[w].chase = 0; hearsay.save(); }); await page.reload(); await until(() => window.hearsay?.now === 'title'); await page.getByRole('button', { name: 'Continue' }).click(); await until(() => hearsay.now === 'play'); assert.equal(await get(() => hearsay.game.state.money), 321); });
+await step('continues a game saved at the wheel', async () => {
+  await get(() => { const g = hearsay.game, v = g.car('van'); Object.assign(g.state.player, { x: v.x, z: v.z - 2.4, car: null }); g.act('car:van'); hearsay.save(); }); assert.equal(await get(() => hearsay.game.state.player.car), 'van');
+  await page.reload(); await until(() => window.hearsay?.now === 'title'); await page.getByRole('button', { name: 'Continue' }).click(); await until(() => hearsay.now === 'play');
+  const a = await get(() => [hearsay.game.state.t, hearsay.view.gl.info.render.frame]); await page.waitForTimeout(1500); const b = await get(() => [hearsay.game.state.t, hearsay.view.gl.info.render.frame]);
+  assert.ok(b[1] - a[1] > 10, 'the picture froze'); assert.equal(await get(() => hearsay.game.state.player.car), 'van'); await get(() => hearsay.game.act('exit')); assert.equal(await get(() => hearsay.game.state.player.car), null);
+});
 await step('options: new key, big text, contrast, colours and slow town', async () => {
   await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Options' }).click(); await page.getByRole('button', { name: 'Keys' }).click();
   await page.getByRole('button', { name: /^Forward/ }).click(); await page.keyboard.press('i'); await shot('keys'); await page.getByRole('button', { name: 'Back', exact: true }).last().click();

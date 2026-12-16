@@ -1,14 +1,14 @@
 {
- "date": "2026-12-16T00:20:01.190Z",
+ "date": "2026-12-16T00:32:32.937Z",
  "cpu": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
  "memoryGB": 7.9,
  "viewport": "1920x1080",
  "perf": {
   "walk": {
-   "frames": 480,
+   "frames": 481,
    "median": 16.7,
    "p95": 17.1,
-   "p99": 17.2,
+   "p99": 17.3,
    "calls": 25,
    "triangles": 60173,
    "scale": 1,
@@ -17,15 +17,15 @@
   "drive": {
    "frames": 360,
    "median": 16.7,
-   "p95": 17.2,
-   "p99": 17.3,
+   "p95": 17.1,
+   "p99": 17.2,
    "calls": 23,
    "triangles": 75379,
    "scale": 1,
    "pixelRatio": 1.0000000298023224
   },
   "night": {
-   "frames": 300,
+   "frames": 301,
    "median": 16.7,
    "p95": 17.2,
    "p99": 17.3,
@@ -64,17 +64,17 @@
   {
    "name": "frame times on foot",
    "ok": true,
-   "note": "{\"frames\":480,\"median\":16.7,\"p95\":17.1,\"p99\":17.2,\"calls\":25,\"triangles\":60173,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+   "note": "{\"frames\":481,\"median\":16.7,\"p95\":17.1,\"p99\":17.3,\"calls\":25,\"triangles\":60173,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
   },
   {
    "name": "drives the van",
    "ok": true,
-   "note": "{\"frames\":360,\"median\":16.7,\"p95\":17.2,\"p99\":17.3,\"calls\":23,\"triangles\":75379,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+   "note": "{\"frames\":360,\"median\":16.7,\"p95\":17.1,\"p99\":17.2,\"calls\":23,\"triangles\":75379,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
   },
   {
    "name": "evening and night look right",
    "ok": true,
-   "note": "{\"frames\":300,\"median\":16.7,\"p95\":17.2,\"p99\":17.3,\"calls\":50,\"triangles\":223471,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+   "note": "{\"frames\":301,\"median\":16.7,\"p95\":17.2,\"p99\":17.3,\"calls\":50,\"triangles\":223471,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
   },
   {
    "name": "the harbour by day",
@@ -93,9 +93,13 @@
    "ok": true
   },
   {
+   "name": "continues a game saved at the wheel",
+   "ok": true
+  },
+  {
    "name": "options: new key, big text, contrast, colours and slow town",
    "ok": true,
-   "note": "town speed 0.51"
+   "note": "town speed 0.49"
   },
   {
    "name": "reaches the hearing",
