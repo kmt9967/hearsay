@@ -1,0 +1,69 @@
+<!doctype html><meta charset="utf-8"><title>Hearsay</title>
+<style>
+@font-face{font-family:Bric;src:url(../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2);font-weight:200 800}
+@font-face{font-family:Atk;src:url(../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:Atk;src:url(../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2);font-weight:700}
+@page{size:1920px 1080px;margin:0} *{box-sizing:border-box;margin:0}
+body{font:400 34px/1.4 Atk;color:#1b2747;background:#efe6d2;-webkit-print-color-adjust:exact}
+section{width:1920px;height:1080px;position:relative;overflow:hidden;break-after:page;background:#efe6d2;padding:90px 110px}
+section:last-child{break-after:auto}
+section.dark{background:#0f1830;color:#efe6d2} .full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+h1,h2{font-family:Bric;font-weight:800;letter-spacing:-.02em;line-height:1.05} h1{font-size:190px} h2{font-size:76px;max-width:1500px;text-wrap:balance}
+.sub{font-size:44px;line-height:1.3} .lamp{color:#ffb45c} .red{color:#a8321f}
+.pic{position:absolute;border-radius:16px;object-fit:cover}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:56px 80px;margin-top:56px} h3{font:700 38px/1.2 Atk;margin-bottom:10px}
+.foot{position:absolute;right:110px;bottom:48px;font-size:24px;opacity:.65}
+table{border-collapse:collapse;width:100%;margin-top:44px;font-size:34px} td,th{text-align:left;padding:17px 20px 17px 0;border-bottom:2px solid #d0c3a5;vertical-align:top} th{font-weight:700}
+.bars{display:grid;grid-template-columns:620px 1fr 90px;gap:20px 30px;align-items:center;margin-top:50px;font-size:36px} .bars i{height:44px;background:#dccfae;border-radius:6px;position:relative;overflow:hidden} .bars i::before{content:'';position:absolute;inset:0 auto 0 0;width:calc(var(--v)/60*100%);background:#0d6a5a} .bars b{font-size:42px}
+</style>
+<section class="dark"><img class="full" src="img/close.jpg"><div style="position:absolute;inset:0;background:linear-gradient(90deg,#0f1830e8 0,#0f183090 45%,#0f183000 75%)"></div>
+ <div style="position:relative;margin-top:250px"><h1>Hearsay</h1><p class="sub" style="max-width:900px;margin-top:26px">An open town where the only wanted level is what people say about you.</p><p style="margin-top:60px" class="lamp">Team Teqprotech. Ultimate AI Game Hackathon.<br>kmt9967.github.io/hearsay</p></div></section>
+
+<section><h2>Open worlds know everything. This town only knows what somebody saw.</h2>
+ <div class="two" style="grid-template-columns:repeat(3,1fr);gap:60px;margin-top:40px"><p>The harbour ferry burned and you were the last one seen on the quay. In four days these seven vote on whether you stay.</p><p>They don't judge what happened. They judge what they believe.</p><p>Take a car with nobody near and it never happened. Take it in front of a witness and the story starts walking.</p></div>
+ <img class="pic" src="img/jury.jpg" style="left:110px;top:540px;width:1700px;height:460px;object-position:50% 52%"></section>
+
+<section class="dark"><h2>One theft, four tellings later</h2>
+ <img class="pic" src="img/wrong.jpg" style="left:110px;top:230px;width:1080px;height:608px;object-position:100% 50%">
+ <div style="position:absolute;left:1250px;top:230px;width:570px"><p>You wore a <b>grey</b> coat when you took the car.</p><br><p>Tansy saw it and told Tobias, who told Bram, who told Ivo, who told Ansel.</p><br><p>Ansel is now sure it was somebody in a <b class="lamp">mustard</b> coat.</p></div>
+ <p style="position:absolute;left:110px;top:880px;width:1700px">The notebook shows every step. Wardens chase the description, so a wrong story protects you, and a right one can be dodged by changing your coat.</p></section>
+
+<section><h2>You win by changing minds</h2>
+ <div class="two" style="grid-template-columns:repeat(3,1fr);gap:40px;margin-top:50px">
+ <div><img src="img/word.jpg" style="width:100%;height:310px;object-fit:cover;border-radius:16px"><h3 style="margin-top:22px">Make friends</h3><p>Someone who trusts you crosses town to argue for you. Nobody scripts who.</p></div>
+ <div><img src="img/smear.jpg" style="width:100%;height:310px;object-fit:cover;border-radius:16px"><h3 style="margin-top:22px">Find the culprit</h3><p>They are working on the jury too, and go to whoever doubts your guilt the most.</p></div>
+ <div><img src="img/night.jpg" style="width:100%;height:310px;object-fit:cover;border-radius:16px"><h3 style="margin-top:22px">Speak once</h3><p>On Lantern Night the whole town listens. Proof moves each listener by how far they trust you.</p></div></div>
+ <p style="margin-top:44px">Every game has a different culprit. A full game takes about 25 minutes.</p></section>
+
+<section><h2>22 people, each an agent with a mind of their own</h2>
+ <table><tr><th style="width:420px">What each one holds</th><th>What it does in play</th></tr>
+ <tr><td>Beliefs</td><td>What they saw or were told, from whom, how sure they are, how bad it was</td></tr>
+ <tr><td>Suspicion</td><td>A view on each of five possible culprits, moved by proof and by talk</td></tr>
+ <tr><td>Trust and ties</td><td>Who they listen to, and how much your word is worth to them</td></tr>
+ <tr><td>Character</td><td>Sharp, talkative, civic, warm: decides what they notice, repeat and report</td></tr>
+ <tr><td>Will</td><td>Going to speak for you, working against you, or asking you for money to stay quiet</td></tr></table>
+ <p style="margin-top:44px">There is no language model while you play. It is a simulation written for this game, so it is free, works offline after loading, and the same seed and choices always give the same game.</p></section>
+
+<section class="dark"><h2>The hearing explains itself</h2>
+ <img class="pic" src="img/hearing.jpg" style="left:110px;top:220px;width:1290px;height:726px"><div style="position:absolute;left:1450px;top:220px;width:380px"><p>Each juror votes on what they believe.</p><br><p>Then they tell you who they heard it from, back to the first witness.</p><br><p>So when you lose, you can see which story cost you the town.</p></div></section>
+
+<section><h2>The whole game runs without a screen</h2>
+ <table><tr><th style="width:330px">Layer</th><th>What it is</th></tr>
+ <tr><td>src/core</td><td>The game itself: deterministic, no display code, state is plain JSON. The same code runs in the browser, in the tests and in the scripted players</td></tr>
+ <tr><td>src/render</td><td>One merged town, one instanced crowd animated on the graphics chip, 11 to 13 draw calls a frame, no texture files</td></tr>
+ <tr><td>src/ui</td><td>HTML interface. It can only choose from actions the core offers, and the core checks again</td></tr>
+ <tr><td>src/audio</td><td>Sound, voices and music made while you play. No recordings</td></tr></table>
+ <p style="margin-top:44px">On an Intel i5-8350U laptop with built-in graphics: 16.7 ms a frame at 1920x1080, which is 60 frames a second. No server, account or tracking.</p></section>
+
+<section><h2>Scripted players finished 360 whole games</h2>
+ <div class="bars"><!--BARS--></div>
+ <p style="margin-top:50px;max-width:1600px">Games won out of 60 for each way of playing. Doing nothing never wins, and speaking up with proof wins about half the time. These are scripted players. No person's playtest has been recorded yet, so this says the town is fair, not that it is fun.</p></section>
+
+<section><h2>Made by Claude in Claude Code, directed by team Teqprotech</h2>
+ <div class="two" style="font-size:38px"><div><h3>What Claude did</h3><p>Design, code, dialogue, shaders, sound, tests and this presentation. No image, voice or music generator made anything in the game.</p></div>
+ <div><h3>How the work was checked</h3><p>32 simulation tests, 17 checks in a real browser, and one whole game played in real time for 31 minutes.</p></div>
+ <div><h3>What testing changed</h3><p>The first real-time game crashed when the notebook was opened on Lantern Night. Later, a game saved at the wheel froze when continued. Both are fixed, and tests now cover them.</p></div>
+ <div><h3>What is still missing</h3><p>Human playtests, touch controls, other languages. The repository lists every known limit.</p></div></div></section>
+
+<section class="dark"><img class="full" src="img/day.jpg"><div style="position:absolute;inset:0;background:linear-gradient(90deg,#0f1830f5 0,#0f1830c8 50%,#0f183020 85%)"></div>
+ <div style="position:relative;margin-top:150px"><h2 style="font-size:110px;max-width:1100px">Four days. Seven votes. What will they say about you?</h2><p class="sub" style="margin-top:70px">Play: <b class="lamp">kmt9967.github.io/hearsay</b><br>Code: <b class="lamp">github.com/kmt9967/hearsay</b></p><p style="margin-top:50px">Open source, MIT licence. Computer with a keyboard or gamepad.</p></div></section>

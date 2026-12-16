@@ -7,6 +7,7 @@
 - "You took a car that were not yours" now reads correctly.
 - The same for "you were moving a crate", and your own figure no longer stands in the picture when it should be hidden, such as on the title screen.
 - The marker disappears once you are standing on it.
+- A ten-page presentation in `deck/`, built from the game and the bot results by `node deck/make.mjs`.
 
 ## 0.9.1: continuing at the wheel (16 December 2026)
 
