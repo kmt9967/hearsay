@@ -3,12 +3,18 @@ import { BY_ID, JURORS } from '../core/cast.js';
 import { MOTIVE } from '../core/case.js';
 import { ENDINGS, INTRO } from '../core/lines.js';
 import { retell, worstAbout } from '../core/talk.js';
+import { codeOf, keyName, rebind } from '../input.js';
 import { $, chain, face, fill, first, h } from './dom.js';
 
-const CONTROLS = [['W A S D', 'Walk, or drive'], ['Mouse', 'Look around (Q and R also turn)'], ['Shift', 'Run'], ['E', 'Do the first thing on offer. Hold it for slow work'], ['1 to 9', 'Choose another thing on offer'], ['Space', 'Handbrake'], ['Tab', 'Notebook: the Wire, jury, case, work and map'], ['M', 'Map'], ['T', 'Walk to the marker by yourself'], ['Esc', 'Pause']];
+const controls = (k) => [[['up', 'left', 'down', 'right'].map(k).join(' '), 'Walk, or drive'], ['Mouse', `Look around (${k('lookl')} and ${k('lookr')} also turn)`], [k('run'), 'Run'], [k('act'), 'Do the first thing on offer. Hold it for slow work'], ['1 to 9', 'Choose another thing on offer'], [k('brake'), 'Handbrake'], [k('book'), 'Notebook: the Wire, jury, case, work and map'], [k('map'), 'Map'], [k('auto'), 'Walk to the marker by yourself'], ['Esc', 'Pause']];
+const KEYS = { up: 'Forward', down: 'Back', left: 'Left', right: 'Right', run: 'Run', act: 'Do it', brake: 'Handbrake', book: 'Notebook', map: 'Map', auto: 'Walk to the marker', lookl: 'Turn left', lookr: 'Turn right' };
 const OPTIONS = [
-  ['volume', 'Sound', 'range'], ['music', 'Music', 'range'], ['look', 'Look speed', 'range', 0.3, 2.5], ['text', 'Text size', 'range', 0.85, 1.5],
-  ['quality', 'Picture', 'pick', ['high', 'medium', 'low']], ['invert', 'Invert look up and down', 'check'], ['alwaysRun', 'Always run', 'check'], ['calm', 'Calm camera (less movement)', 'check'],
+  ['', 'Sound and picture'],
+  ['volume', 'Sound', 'range'], ['music', 'Music', 'range'], ['quality', 'Picture', 'pick', ['high', 'medium', 'low']], ['calm', 'Calm camera (less movement)', 'check'],
+  ['', 'Reading'],
+  ['text', 'Text size', 'range', 0.85, 1.5], ['stay', 'How long messages stay', 'range', 1, 3], ['colours', 'Colours for good and bad', 'pick', ['red and green', 'orange and blue']], ['contrast', 'High contrast', 'check'],
+  ['', 'Playing'],
+  ['speed', 'Speed of the town', 'range', 0.5, 1], ['tap', 'Slow work without holding the key', 'check'], ['look', 'Look speed', 'range', 0.3, 2.5], ['invert', 'Invert look up and down', 'check'], ['alwaysRun', 'Always run', 'check'],
 ];
 const button = (label, onclick, cls = '') => h('button', { class: `big ${cls}`, onclick }, label);
 
@@ -30,14 +36,35 @@ export class Screens {
       h('p', {}, 'Nobody in Saltmarrow knows anything they have not seen or been told. If nobody sees you take a car, it did not happen. If one person does, they will tell someone, and that person may get it wrong.'),
       h('p', {}, 'Wardens chase the description they were given. Change your coat or paint the van, and the story stops fitting.'),
       h('p', {}, 'You win by turning four of seven jurors: show them proof, do good where people can see it, and let the town carry it for you.'),
-      h('dl', {}, CONTROLS.map(([k, t]) => [h('dt', {}, k), h('dd', {}, t)])), h('nav', {}, this.back(from)))];
+      h('dl', {}, controls((n) => keyName(codeOf(this.app.options, n))).map(([k, t]) => [h('dt', {}, k), h('dd', {}, t)])), h('nav', {}, this.back(from)))];
   }
   options(from = 'title') {
     const o = this.app.options, set = (k, v) => { o[k] = v; this.app.applyOptions(); };
-    return [h('div', { class: 'sheet' }, h('h2', {}, 'Options'), h('div', { class: 'opts' }, OPTIONS.map(([k, name, kind, a, b]) => h('label', {}, h('span', {}, name),
+    return [h('div', { class: 'sheet' }, h('h2', {}, 'Options'), h('div', { class: 'opts' }, OPTIONS.map(([k, name, kind, a, b]) => !k ? h('h3', {}, name) : h('label', {}, h('span', {}, name),
       kind === 'range' ? h('input', { type: 'range', min: a ?? 0, max: b ?? 1, step: 0.05, value: o[k], oninput: (e) => set(k, +e.target.value) })
         : kind === 'pick' ? h('select', { onchange: (e) => set(k, e.target.value) }, a.map((v) => h('option', { value: v, selected: v === o[k] }, v[0].toUpperCase() + v.slice(1))))
-          : h('input', { type: 'checkbox', checked: o[k], onchange: (e) => set(k, e.target.checked) })))), h('nav', {}, this.back(from)))];
+          : h('input', { type: 'checkbox', checked: o[k], onchange: (e) => set(k, e.target.checked) })))), h('nav', {}, button('Keys', () => this.show('keys', from), 'quiet'), this.back(from)))];
+  }
+  /** Choose a row, then press the new key. Esc leaves it as it was. */
+  keys(from = 'title') {
+    const o = this.app.options, note = h('p', { role: 'status' }, 'Choose an action, then press its new key. Arrow keys, Enter and Esc always work.');
+    const rows = Object.entries(KEYS).map(([name, label]) => [name, label, h('kbd', {})]), draw = () => rows.forEach(([name, , key]) => { key.textContent = keyName(codeOf(o, name)); });
+    const listen = (name, label, row) => {
+      note.textContent = `Press the new key for "${label}", or Esc to keep it.`; row.classList.add('wait');
+      const done = (e) => {
+        if (e.type === 'keydown') {
+          e.preventDefault(); e.stopImmediatePropagation();
+          if (e.code === 'Escape') note.textContent = 'Nothing changed.';
+          else if (!rebind(o, name, e.code)) { note.textContent = `${keyName(e.code)} is taken by the game. Try another key.`; return; }
+          else { this.app.applyOptions(); note.textContent = `${label} is now ${keyName(e.code)}.`; }
+        }
+        row.classList.remove('wait'); removeEventListener('keydown', done, true); removeEventListener('pointerdown', done, true); draw();
+      };
+      addEventListener('keydown', done, true); addEventListener('pointerdown', done, true);
+    };
+    draw();
+    return [h('div', { class: 'sheet' }, h('h2', {}, 'Keys'), note, h('div', { class: 'keys' }, rows.map(([name, label, key]) => h('button', { onclick: (e) => listen(name, label, e.currentTarget) }, h('span', {}, label), key))),
+      h('nav', {}, button('Put them back', () => { o.keys = {}; this.app.applyOptions(); draw(); note.textContent = 'All keys are as they were at the start.'; }, 'quiet'), button('Back', () => this.show('options', from), 'quiet')))];
   }
   pause() {
     return [h('div', { class: 'sheet' }, h('h2', {}, 'Paused'), h('nav', {}, button('Back to town', () => this.app.mode('play')), button('How to play', () => this.show('help', 'pause'), 'quiet'), button('Options', () => this.show('options', 'pause'), 'quiet'), button('Save and leave', () => { this.app.save(); this.app.toTitle(); }, 'quiet')))];

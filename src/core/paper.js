@@ -26,6 +26,7 @@ export function printPaper(game) {
     issue.stories.push(`${who} ${KINDS[b.kind].text}.`); issue.good = !!b.good;
     for (const p of CAST) if (!s.minds[p.id].beliefs[id]) s.minds[p.id].beliefs[id] = { ...b, conf: b.conf * 0.55, src: EDITOR, hops: b.hops + 1, t: s.t };
   }
+  if (s.night?.spoke && game.day() === 3) issue.stories.unshift(s.night.spoke === 'proof' ? `On Lantern Night the newcomer named ${name(s.culprit)} in front of everybody.` : 'On Lantern Night the newcomer took the step and swore they did not do it.');
   const clear = JURORS.filter((j) => verdictOf(s, j).clears).length;
   issue.stories.push(`If the jury sat this morning, ${['none', 'one', 'two', 'three', 'four', 'five', 'six', 'all'][clear]} of the seven would clear the newcomer.`);
   const sky = [...new Set([1, 4, 7, 10].map((h) => kindAt(s.seed, hours + h)))];

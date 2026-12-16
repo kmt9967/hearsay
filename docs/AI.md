@@ -40,6 +40,16 @@ If you stand close enough to overhear a suspect talking to a juror, or the juror
 
 At eight each morning Juno Reyes prints the Saltmarrow Bell from her own mind, with no script behind it. If she is at least 30% sure of a suspect (50% if it is you) she prints the name, and every reader moves a little towards it. How far depends on how open each of them is. She also prints the strongest story she has heard in the last day, which then exists in every head with her as its source, so the Wire can trace it. Win her over and the paper works for you. Ignore her and it may not.
 
+## Lantern Night
+
+On the second evening the thirteen or so people without other business walk to the gardens. Three speeches can happen, and none of them is fixed:
+
+- **Against you:** the person present who is surest it was you, weighted by how readily they talk. If nobody there is sure enough, nobody speaks.
+- **For you:** the person present who likes you most, if anybody does and they doubt your guilt. They name whoever they themselves suspect.
+- **You:** once, with your proof or only your word. Your word counts for more with people who already like you, and works against you with those who cannot stand you.
+
+Every listener is moved separately, by how far they trust the speaker and how settled they already are. Suspects keep their own appointments that evening, so there is a choice: follow one of them, or speak.
+
 ## Weather
 
 Rain and fog come from the seed. They scale how far people can see: 75% in rain, 50% in fog. That decides who witnesses what, and so what the town talks about.

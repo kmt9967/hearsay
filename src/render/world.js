@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILDINGS, DEPTH, DOORS, NODES, NX, NZ, PLACES, SHORE, WIDTH, blockRect } from '../core/city.js';
+import { STEP_AT } from '../core/night.js';
 import { Rng } from '../core/rng.js';
 import { Builder, color } from './builder.js';
 import { dress, life, rainfall, signs, tree } from './dressing.js';
@@ -75,17 +76,36 @@ function garden(b, rng) {
   b.box(g.x0 + 14, .2, g.z0, g.x0 + 18, .23, g.z1, '#a3977f'); b.box(g.x0, .2, g.z0 + 14, g.x1, .23, g.z0 + 18, '#a3977f');
   for (let n = 0; n < 20; n++) {
     const x = g.x0 + rng.range(2, 30), z = g.z0 + rng.range(2, 30), s = rng.range(.8, 1.25);
-    if (Math.abs(x - g.x0 - 16) < 4 || Math.abs(z - g.z0 - 16) < 4) continue;
+    if (Math.abs(x - g.x0 - 16) < 4 || Math.abs(z - g.z0 - 16) < 4 || Math.hypot(x - g.x0 - 16, z - g.z0 - 16) < 10) continue;
     const c = color(rng.pick(['#4d7350', '#5d8054', '#3f6650', '#b9803f']));
     tree(b, x, z, s, c, rng);
   }
 }
 
+/** The step people speak from, and eight poles with lanterns round it. The lanterns burn on Lantern Night. */
+const POLES = Array.from({ length: 8 }, (_, k) => { const a = (k + .5) * Math.PI / 4; return [STEP_AT.x + Math.sin(a) * 8.6, STEP_AT.z + Math.cos(a) * 8.6]; });
+function lanterns(scene) {
+  const b = new Builder(), c = STEP_AT; b.box(c.x - 1.5, .2, c.z - 1.2, c.x + 1.5, .34, c.z + 1.2, '#7c5f45'); b.box(c.x - 1.1, .34, c.z - .9, c.x + 1.1, .46, c.z + .9, '#8f7052');
+  for (const [x, z] of POLES) { b.box(x - .06, .2, z - .06, x + .06, 3.7, z + .06, '#5b4636'); b.box(x - .25, 3.7, z - .25, x + .25, 3.78, z + .25, '#2c3038'); }
+  const paper = new Builder(); POLES.forEach(([x, z], k) => { paper.box(x - .26, 3.02, z - .26, x + .26, 3.66, z + .26, ['#ffb45c', '#ff8f6b', '#ffe2a8', '#f7a6c0'][k % 4]); });
+  const m = new THREE.Mesh(paper.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), posts = new THREE.Mesh(b.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffb45c', transparent: true, opacity: .75, depthWrite: false, blending: THREE.AdditiveBlending, map: radial(), fog: false })); glow.position.set(c.x, .26, c.z);
+  scene.add(m, posts, glow); return (on) => { m.visible = glow.visible = on; };
+}
+
 function harbour(b, rng) {
   const boat = (x, z, l, w, c, burnt = false) => {
-    b.box(x - w, -.8, z, x + w, 1.3, z + l, c);
-    b.box(x - w * .7, 1.3, z + l * .2, x + w * .7, burnt ? 2 : 1.3 + w, z + l * .65, burnt ? '#2b2624' : '#e6dfcf', { wall: burnt || w < 3 ? 0 : 1, seed: 33 });
-    b.box(x - w * .15, 1.3, z + l * .35, x + w * .15, burnt ? 3.4 : 1.6 + w * 1.5, z + l * .42, burnt ? '#1d1a1a' : '#b5543c');
+    const big = w > 3, y = big ? 1.5 : .9;                                       // the deck
+    b.hull(x, z, l, w, y + .1, c, burnt ? '#1c1817' : '#8a6a48', burnt ? '#3a302c' : '#e6dfcf');
+    if (big && burnt) {                                                          // what the fire left: ribs, half a wall, a bent funnel
+      for (let n = 0; n < 9; n++) for (const s of [-1, 1]) b.box(x + s * w * .62 - .12, y, z + l * (.16 + n * .06), x + s * w * .62 + .12, y + 1 + ((n * 7 + s) % 5) * .42, z + l * (.16 + n * .06) + .24, '#1d1816');
+      b.box(x - w * .6, y, z + l * .14, x + w * .6, y + 1.7, z + l * .16, '#2b2320'); b.box(x - .7, y, z + l * .34, x + .7, y + 2.1, z + l * .34 + 1.4, '#241d1b'); b.box(x - .1, y + 2.1, z + l * .34, x + 1.3, y + 3.2, z + l * .34 + 1.4, '#1d1816');
+    } else if (big) {
+      b.box(x - w * .66, y, z + l * .14, x + w * .66, y + 2.7, z + l * .6, '#e6dfcf', { wall: 1, seed: 33, top: '#b9ad96' }); b.box(x - w * .5, y + 2.7, z + l * .42, x + w * .5, y + 5, z + l * .58, '#efe6d2', { wall: 1, seed: 35, top: '#b5543c' });
+      b.box(x - .8, y + 2.7, z + l * .24, x + .8, y + 6.4, z + l * .24 + 1.6, '#b5543c'); b.box(x - .86, y + 5.6, z + l * .24 - .06, x + .86, y + 6.5, z + l * .24 + 1.66, '#1f2733');
+      for (const s of [-1, 1]) { b.box(x + s * w * .8 - .5, y + 1.5, z + l * .2, x + s * w * .8 + .5, y + 2.2, z + l * .33, '#d98a3d'); for (let n = 0; n < 8; n++) b.box(x + s * w * .5 - .04, y + 2.7, z + l * (.15 + n * .035), x + s * w * .5 + .04, y + 3.6, z + l * (.15 + n * .035) + .08, '#dfe3ea'); }
+      b.box(x - .08, y, z + l * .8, x + .08, y + 5, z + l * .8 + .16, '#5b4636');
+    } else if (w < 3 && rng.next() < .5) b.box(x - w * .5, y, z + l * .18, x + w * .5, y + 1.25, z + l * .42, '#e6dfcf', { top: '#7c4a38' });
     if (!burnt && w < 3) { b.box(x - .07, 1.3, z + l * .7, x + .07, 7.4, z + l * .7 + .14, '#5b4636'); b.box(x - .05, 2.5, z + l * .15, x + .05, 2.6, z + l * .7, '#5b4636'); b.box(x - .12, 2.6, z + l * .18, x + .12, 2.95, z + l * .68, '#d8cfb8'); }
   };
   for (const id of ['wreck', 'ferry']) {
@@ -136,7 +156,7 @@ export function buildWorld(scene) {
   for (const g of b.pieces(66)) { const m = new THREE.Mesh(g, walls); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; town.add(m); }
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 700, 60, 46).rotateX(-Math.PI / 2).translate(WIDTH / 2, -1.1, SHORE + 349), seaMaterial());
   const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 24, 12), skyMaterial());
-  const lampLight = lamps(scene), alive = life(scene, new Rng(8)), rain = rainfall(scene), wet = color('#8d949c'), hemi = new THREE.HemisphereLight('#fff', '#556', 1), sun = new THREE.DirectionalLight('#fff', 2);
+  const lampLight = lamps(scene), party = lanterns(scene), alive = life(scene, new Rng(8)), rain = rainfall(scene), wet = color('#8d949c'), hemi = new THREE.HemisphereLight('#fff', '#556', 1), sun = new THREE.DirectionalLight('#fff', 2);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0012; sun.shadow.normalBias = .06;
   Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 190 });
   scene.fog = new THREE.Fog('#8aa', 70, 330);
@@ -145,7 +165,8 @@ export function buildWorld(scene) {
 
   return {
     sun,
-    update(hour, t, focus, eye, sky0) {
+    update(hour, t, focus, eye, sky0, festive) {
+      party(festive);
       let k = 0; while (KEYS[k + 1].h <= hour) k++;
       const A = KEYS[k], B = KEYS[k + 1], f = (hour - A.h) / (B.h - A.h), mix = (n) => A[n] + (B[n] - A[n]) * f;
       top.lerpColors(A.a, B.a, f); low.lerpColors(A.c, B.c, f);

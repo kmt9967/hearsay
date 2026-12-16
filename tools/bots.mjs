@@ -1,4 +1,5 @@
 // Scripted players. Each plays whole games without a screen, so balance and dead ends show up in numbers.
+import { NIGHT, STEP_AT, lanternNight } from '../src/core/night.js';
 import { Game, HEARING } from '../src/core/game.js';
 import { BY_ID, JURORS, SUSPECTS } from '../src/core/cast.js';
 import { DOORS, route } from '../src/core/city.js';
@@ -45,6 +46,13 @@ export class Bot {
   /** One decision of a player who wants to win the trial. Returns false when there is nothing useful to do. */
   detect() {
     const s = this.s, h = this.g.hour(), has = (c) => s.clues.includes(c);
+    // The speaker spends Lantern Night in the gardens: shows proof to whoever is near, then takes the step.
+    if ((this.style === 'speaker' || this.style === 'both') && lanternNight(h, this.g.day()) && h >= 18 && !s.night?.spoke) {
+      if (h >= 20.9 && this.go(STEP_AT, 2) && (this.g.act('speak:proof') || this.g.act('speak:plea'))) return true;
+      const near = JURORS.find((j) => j !== s.culprit && !s.npcs[j].inside && dist(s.npcs[j], STEP_AT) < 14 && s.clues.some((c) => !s.minds[j].shown.includes(c)));
+      if (near) this.talk(near, (o) => o.find((q) => /^(show|alibi|heard):/.test(q.id))?.id); else if (dist(s.player, STEP_AT) > 3) this.go(STEP_AT, 2); else this.wait(1);
+      return true;
+    }
     if (!has('salvage') && lowTide(h)) { if (this.go({ x: DOORS.wreck.x, z: DOORS.wreck.z }, 3)) while (!has('salvage') && this.g.act('salvage')) this.wait(2); return true; }
     if (!has('tail') && h >= 18.6 && h < 21) {
       const id = SUSPECTS.filter((q) => !s.tailed.includes(q) && !s.npcs[q].inside).sort((a, b) => dist(s.npcs[a], s.player) - dist(s.npcs[b], s.player))[0];
@@ -58,7 +66,7 @@ export class Bot {
     const open = (j) => s.clues.filter((c) => !s.minds[j].shown.includes(c)).length;
     // The press bot knows the trick: show the reporter your proof first, and let the morning paper do the talking.
     const worth = (j) => open(j) * (j === 'juno' ? 4 : 1);
-    const todo = (this.style === 'press' ? ['juno', ...JURORS] : JURORS).filter((j) => !s.npcs[j].inside && j !== s.culprit && open(j)).sort((a, b) => dist(s.npcs[a], s.player) / worth(a) - dist(s.npcs[b], s.player) / worth(b))[0];
+    const todo = (this.style === 'press' || this.style === 'both' ? ['juno', ...JURORS] : JURORS).filter((j) => !s.npcs[j].inside && j !== s.culprit && open(j)).sort((a, b) => dist(s.npcs[a], s.player) / worth(a) - dist(s.npcs[b], s.player) / worth(b))[0];
     if (todo) { this.talk(todo, (o) => {
       const proof = o.find((q) => /^(show|alibi|heard):|^pay$/.test(q.id)); if (proof) return proof.id;
       if (o.some((q) => q.id === 'word')) return `word:${wordTargets(s, todo).sort((a, b) => s.minds[b].guilt.player - s.minds[a].guilt.player)[0]}`;
@@ -88,7 +96,7 @@ export class Bot {
 }
 if (process.argv[1]?.endsWith('bots.mjs')) {
   const n = +(process.argv[2] ?? 10);
-  for (const style of ['idle', 'worker', 'detective', 'press']) {
+  for (const style of ['idle', 'worker', 'detective', 'press', 'speaker', 'both']) {
     const t0 = performance.now(), runs = [];
     for (let seed = 1; seed <= n; seed++) runs.push(new Bot(seed * 7919, style).play());
     const mean = (k) => (runs.reduce((a, r) => a + r[k], 0) / n).toFixed(2), count = {};

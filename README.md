@@ -23,7 +23,11 @@ You need a computer with a keyboard and mouse or a gamepad, and a browser with W
 | T | Walk to the marker by yourself |
 | Esc | Pause |
 
-Options cover text size, look speed, inverted look, always run, a calm camera, sound and music volume, and picture quality.
+Every key can be changed. Other options: text size, high contrast, orange and blue instead of red and green, how long messages stay, a slower town (down to half speed), slow work without holding a key, a calm camera, look speed, inverted look, always run, sound, music and picture quality.
+
+On the second evening the town gathers for Lantern Night, and you may take the step and speak to all of them at once:
+
+![Speaking on Lantern Night](docs/images/lantern-night.png)
 
 ## Run it yourself
 
@@ -34,7 +38,7 @@ npm install
 npm run dev        # http://localhost:5178
 npm run build      # writes dist/, which any static host can serve
 npm test           # simulation tests
-npm run bots 24    # 96 complete games played by scripted players
+npm run bots 24    # 144 complete games played by scripted players
 npm run browser    # plays the built game in real Chrome and measures frame times
 ```
 
@@ -58,7 +62,7 @@ No image, model, voice or music generator was used. The town, people, portraits,
 
 ## Measured results
 
-On an Intel i5-8350U laptop with Intel UHD 620 graphics and 8 GB of memory, in Chrome at 1920x1080 on high, version 0.7.0: 16.7 ms median frame time (60 FPS) walking, driving and at night. To hold that rate on this weak graphics chip, the game had lowered its picture resolution to 55%, which it does by itself. This laptop also freezes any full-screen 3D page now and then, even an almost empty one, so longer pauses were seen in some runs. [docs/TESTING.md](docs/TESTING.md) has the numbers and how they were measured.
+On an Intel i5-8350U laptop with Intel UHD 620 graphics and 8 GB of memory, in Chrome at 1920x1080 on high, version 0.9.0: 16.7 ms median frame time (60 FPS) walking, driving and at night, at full resolution. When the laptop is busy the game lowers its own picture resolution, down to 55%, to stay smooth. This laptop also freezes any full-screen 3D page now and then, even an almost empty one, so longer pauses were seen in some runs. [docs/TESTING.md](docs/TESTING.md) has the numbers and how they were measured.
 
 ## Limits
 

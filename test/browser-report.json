@@ -1,38 +1,38 @@
 {
- "date": "2026-12-15T19:34:31.579Z",
+ "date": "2026-12-16T00:20:01.190Z",
  "cpu": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
  "memoryGB": 7.9,
  "viewport": "1920x1080",
  "perf": {
   "walk": {
-   "frames": 478,
+   "frames": 480,
    "median": 16.7,
    "p95": 17.1,
-   "p99": 17.4,
-   "calls": 17,
-   "triangles": 30961,
-   "scale": 0.55,
-   "pixelRatio": 0.5500000163912774
+   "p99": 17.2,
+   "calls": 25,
+   "triangles": 60173,
+   "scale": 1,
+   "pixelRatio": 1.0000000298023224
   },
   "drive": {
-   "frames": 347,
-   "median": 16.7,
-   "p95": 17.5,
-   "p99": 33.4,
-   "calls": 38,
-   "triangles": 148441,
-   "scale": 0.55,
-   "pixelRatio": 0.5500000163912774
-  },
-  "night": {
-   "frames": 295,
+   "frames": 360,
    "median": 16.7,
    "p95": 17.2,
-   "p99": 33.2,
+   "p99": 17.3,
+   "calls": 23,
+   "triangles": 75379,
+   "scale": 1,
+   "pixelRatio": 1.0000000298023224
+  },
+  "night": {
+   "frames": 300,
+   "median": 16.7,
+   "p95": 17.2,
+   "p99": 17.3,
    "calls": 50,
-   "triangles": 223095,
-   "scale": 0.55,
-   "pixelRatio": 0.5500000163912774
+   "triangles": 223471,
+   "scale": 1,
+   "pixelRatio": 1.0000000298023224
   }
  },
  "results": [
@@ -64,17 +64,25 @@
   {
    "name": "frame times on foot",
    "ok": true,
-   "note": "{\"frames\":478,\"median\":16.7,\"p95\":17.1,\"p99\":17.4,\"calls\":17,\"triangles\":30961,\"scale\":0.55,\"pixelRatio\":0.5500000163912774}"
+   "note": "{\"frames\":480,\"median\":16.7,\"p95\":17.1,\"p99\":17.2,\"calls\":25,\"triangles\":60173,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
   },
   {
    "name": "drives the van",
    "ok": true,
-   "note": "{\"frames\":347,\"median\":16.7,\"p95\":17.5,\"p99\":33.4,\"calls\":38,\"triangles\":148441,\"scale\":0.55,\"pixelRatio\":0.5500000163912774}"
+   "note": "{\"frames\":360,\"median\":16.7,\"p95\":17.2,\"p99\":17.3,\"calls\":23,\"triangles\":75379,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
   },
   {
    "name": "evening and night look right",
    "ok": true,
-   "note": "{\"frames\":295,\"median\":16.7,\"p95\":17.2,\"p99\":33.2,\"calls\":50,\"triangles\":223095,\"scale\":0.55,\"pixelRatio\":0.5500000163912774}"
+   "note": "{\"frames\":300,\"median\":16.7,\"p95\":17.2,\"p99\":17.3,\"calls\":50,\"triangles\":223471,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+  },
+  {
+   "name": "the harbour by day",
+   "ok": true
+  },
+  {
+   "name": "Lantern Night: the town gathers and hears you",
+   "ok": true
   },
   {
    "name": "wardens give chase to a fitting description",
@@ -83,6 +91,11 @@
   {
    "name": "saves, reloads and continues",
    "ok": true
+  },
+  {
+   "name": "options: new key, big text, contrast, colours and slow town",
+   "ok": true,
+   "note": "town speed 0.51"
   },
   {
    "name": "reaches the hearing",

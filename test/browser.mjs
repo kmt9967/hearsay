@@ -44,11 +44,30 @@ await step('drives the van', async () => {
   await page.keyboard.down('w'); await page.waitForTimeout(1200); perf.drive = await frames(6000); await page.keyboard.up('w'); await shot('drive'); return JSON.stringify(perf.drive);
 });
 await step('evening and night look right', async () => { await get(() => { const g = hearsay.game; g.state.player.car = null; g.state.player.x = 150; g.state.player.z = 171; g.state.t = 18.6 * 20; hearsay.input.yaw = 2.2; }); await page.waitForTimeout(1500); await shot('dusk'); await get(() => { hearsay.game.state.t = 22 * 20; }); await page.waitForTimeout(1500); perf.night = await frames(5000); await shot('night'); return JSON.stringify(perf.night); });
+await step('the harbour by day', async () => { await get(() => { const g = hearsay.game; Object.assign(g.state.player, { car: null, x: 128, z: 246 }); g.state.t = 34 * 20; hearsay.input.yaw = 0.35; hearsay.input.pitch = 0.1; }); await page.waitForTimeout(1500); await shot('harbour'); await get(() => { hearsay.input.yaw = -0.9; }); await page.waitForTimeout(700); await shot('harbour2'); });
+await step('Lantern Night: the town gathers and hears you', async () => {
+  await get(() => { const g = hearsay.game; g.state.t = (24 + 17.4) * 20; g.state.player.hidden = true; if (!g.state.clues.length) g.state.clues.push('salvage'); while (g.hour() < 20.6) g.update(0.1, {}); g.drain(); Object.assign(g.state.player, { hidden: false, x: 88, z: 12 }); });
+  const at = await get(() => { const { x, z } = hearsay.goal(); Object.assign(hearsay.game.state.player, { x, z: z - 0.4, a: 0 }); hearsay.input.yaw = 0; hearsay.input.pitch = 0.12; return { x, z }; }); await page.waitForTimeout(1500); await shot('lantern');
+  const i = await get(() => hearsay.hud.list.findIndex((a) => a.id === 'speak:proof')); assert.ok(i >= 0, 'nothing to say'); await page.keyboard.press(String(i + 1)); await page.waitForTimeout(3000); await shot('speech');
+  assert.equal(await get(() => hearsay.game.state.night.spoke), 'proof');
+  for (const p of ['wire', 'jury', 'case', 'work', 'map', 'bell']) await get((q) => { hearsay.mode('book'); hearsay.book.page = q; hearsay.book.draw(); hearsay.mode('play'); }, p);   // every page has to open on this evening too return `${JSON.stringify(at)}`;
+});
 await step('wardens give chase to a fitting description', async () => {
   await get(() => { const s = hearsay.game.state, w = s.npcs.w3, p = s.player; Object.assign(w, { inside: false, x: p.x + 9, z: p.z, path: null }); s.minds.w3.beliefs.fx = { kind: 'theft', sev: 3, good: false, conf: 1, t: s.t, src: 'pell', hops: 1, who: null, coat: p.coat, paint: null }; });
   await until(() => hearsay.game.exposure().chased, 5000); await page.waitForTimeout(350); await shot('chase');
 });
 await step('saves, reloads and continues', async () => { await get(() => { hearsay.game.state.money = 321; delete hearsay.game.state.minds.w3.beliefs.fx; for (const w of ['w1', 'w2', 'w3', 'w4']) hearsay.game.state.npcs[w].chase = 0; hearsay.save(); }); await page.reload(); await until(() => window.hearsay?.now === 'title'); await page.getByRole('button', { name: 'Continue' }).click(); await until(() => hearsay.now === 'play'); assert.equal(await get(() => hearsay.game.state.money), 321); });
+await step('options: new key, big text, contrast, colours and slow town', async () => {
+  await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Options' }).click(); await page.getByRole('button', { name: 'Keys' }).click();
+  await page.getByRole('button', { name: /^Forward/ }).click(); await page.keyboard.press('i'); await shot('keys'); await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await page.getByLabel('High contrast').check(); await page.getByLabel('Colours for good and bad').selectOption('orange and blue'); await page.getByLabel('Text size').fill('1.5'); await page.getByLabel('Speed of the town').fill('0.5'); await shot('options');
+  const over = await get(() => document.querySelector('#screen').scrollWidth - innerWidth); assert.ok(over < 2, `options are ${over}px too wide`);
+  await page.getByRole('button', { name: 'Back', exact: true }).click(); await page.getByRole('button', { name: 'Back to town' }).click(); await until(() => hearsay.now === 'play');
+  const a = await get(() => ({ z: hearsay.game.state.player.z, x: hearsay.game.state.player.x, t: hearsay.game.state.t, now: performance.now() })); await page.keyboard.down('i'); await page.waitForTimeout(2000); await page.keyboard.up('i');
+  const b = await get(() => ({ z: hearsay.game.state.player.z, x: hearsay.game.state.player.x, t: hearsay.game.state.t, now: performance.now() })), pace = (b.t - a.t) / ((b.now - a.now) / 1000);
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.5, 'the new key does not walk'); assert.ok(pace < 0.56, `the town ran at ${pace.toFixed(2)}`); await shot('contrast');
+  await get(() => { Object.assign(hearsay.options, { keys: {}, speed: 1, text: 1, contrast: false, colours: 'red and green' }); hearsay.applyOptions(); }); return `town speed ${pace.toFixed(2)}`;
+});
 await step('reaches the hearing', async () => { await get(() => { hearsay.game.state.t = 84 * 20 - 1; }); await until(() => hearsay.now === 'end', 8000); await page.waitForTimeout(11000); await shot('hearing'); });
 await step('no errors in the console', async () => assert.deepEqual(errors, []));
 await browser.close(); server.close();

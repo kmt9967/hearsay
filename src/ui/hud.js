@@ -3,6 +3,7 @@ import { CAST, JURORS } from '../core/cast.js';
 import { HEARING, HOUR } from '../core/game.js';
 import { KINDS } from '../core/mind.js';
 import { dist } from '../core/rng.js';
+import { codeOf, keyName } from '../input.js';
 import { $, blame, clock, deed, fill, first, h, list } from './dom.js';
 import { drawMini, inSight } from './map.js';
 
@@ -16,9 +17,9 @@ export class Hud {
   toast(text, mood = '') {
     const e = h('p', { class: `toast ${mood}` }, text), box = $('#toasts');
     box.append(e); while (box.children.length > 4) box.firstChild.remove();
-    setTimeout(() => { e.classList.add('gone'); setTimeout(() => e.remove(), 400); }, 2600 + text.length * 48);
+    setTimeout(() => { e.classList.add('gone'); setTimeout(() => e.remove(), 400); }, (2600 + text.length * 48) * this.app.options.stay);
   }
-  say(id, text, mood = '', sec = 3.6) { this.bubbles.set(id, { text, mood, until: performance.now() + sec * 1000 }); const g = this.app.game.state; this.app.sound.voice(id, text, 0.8 * (1 - dist(g.npcs[id], g.player) / 26)); }
+  say(id, text, mood = '', sec = 3.6) { this.bubbles.set(id, { text, mood, until: performance.now() + sec * 1000 * this.app.options.stay }); const g = this.app.game.state; this.app.sound.voice(id, text, 0.8 * (1 - dist(g.npcs[id], g.player) / 26)); }
 
   /** Turns what happened in the simulation into words, speech and sound. */
   hear(e) {
@@ -60,8 +61,15 @@ export class Hud {
     else if (e.type === 'noticed') { this.say(e.id, 'Are you following me?', 'bad'); this.toast('They noticed you. Stay further back, and out of their eyes.', 'bad'); sound.play('bad'); }
     else if (e.type === 'salvage') { sound.play('click'); if (e.n < 3) this.toast('Ash, rope, broken glass. Keep looking.'); }
     else if (e.type === 'paper') { const p = e.issue; this.toast(`The Bell: "${p.head}." ${p.sky}`.replace('?.', '?'), p.top === 'player' ? 'bad' : p.top ? 'good' : ''); }
+    else if (e.type === 'gather') { this.toast("Lantern Night. The town is gathering in Lantern Gardens, and anyone may take the step and speak.", 'good'); sound.play('bell'); }
+    else if (e.type === 'speech') {
+      const near = e.by === 'player' || close(e.by) < 24, moved = Math.round(Math.abs(e.shift) * 100), how = e.shift < -0.005 ? 'good' : e.shift > 0.005 ? 'bad' : '';
+      if (near && e.by !== 'player') this.say(e.by, e.text, how, 8);
+      if (near) for (const q of e.loudest) if (q.id !== e.by) setTimeout(() => this.say(q.id, q.shift < -0.01 ? 'There is something in that.' : q.shift > 0.01 ? 'I thought so all along.' : 'Hm.', q.shift < 0 ? 'good' : 'bad', 4), 2200);
+      this.toast(`${e.by === 'player' ? `You: "${e.text}"` : near ? `${name(e.by)} takes the step.` : `${name(e.by)} spoke at Lantern Night while you were away.`} ${e.heard} heard it. ${how ? `On average they are ${moved} points ${e.shift < 0 ? 'less' : 'more'} sure it was you.` : 'It changed little.'}`, how); sound.play(how || 'murmur');
+    }
     else if (e.type === 'press') { const g = s.minds.juno.guilt.player; this.toast(`Juno Reyes is writing tomorrow's Bell. ${g >= 0.5 ? 'She means to print your name.' : g < 0.34 ? 'She does not think it was you.' : 'She has not made up her mind.'} The town reads it at eight.`, g >= 0.5 ? 'bad' : ''); }
-    else if (e.type === 'morning') { sound.play('bell'); const d = Math.ceil((HEARING - s.t) / HOUR / 24); if (d > 0) this.toast(d > 1 ? `Morning of day ${e.day}. The hearing is on day 4 at noon.` : 'The hearing is today, at noon.'); }
+    else if (e.type === 'morning') { sound.play('bell'); const d = Math.ceil((HEARING - s.t) / HOUR / 24); if (d > 0) this.toast(d > 1 ? `Morning of day ${e.day}. The hearing is on day 4 at noon.` : 'The hearing is today, at noon.'); if (e.day === 2) this.toast('Tonight is Lantern Night. From half past seven the whole town will be in Lantern Gardens.'); }
   }
 
   update(yaw) {
@@ -98,12 +106,13 @@ export class Hud {
     if (this.sel >= list.length) this.sel = 0;
     if (ids !== this.ids) {
       this.ids = ids;
-      fill($('#prompts'), list.map((a, i) => h('li', { class: `${i === this.sel ? 'on ' : ''}${a.off || !a.id ? 'off ' : ''}${a.crime || a.hold === 3 ? 'crime' : ''}` }, h('kbd', {}, i === this.sel ? 'E' : String(i + 1)), h('span', {}, a.label + (a.hold ? ' (hold)' : '')), h('i'))));
+      fill($('#prompts'), list.map((a, i) => h('li', { class: `${i === this.sel ? 'on ' : ''}${a.off || !a.id ? 'off ' : ''}${a.crime || a.hold === 3 ? 'crime' : ''}` }, h('kbd', {}, i === this.sel ? keyName(codeOf(this.app.options, 'act')) : String(i + 1)), h('span', {}, a.label + (a.hold ? (this.app.options.tap ? ' (takes a moment)' : ' (hold)') : '')), h('i'))));
     }
   }
   /** E, a digit, or a button press on one of the prompts. */
   use(index = this.sel) {
     const a = this.list?.[index]; if (!a || a.off || !a.id) { if (a) this.app.sound.play('close'); return; }
+    if (a.hold && this.app.options.tap && this.holding?.id === a.id) return this.hold(0, false);
     if (a.hold) { this.holding = { id: a.id, need: a.hold, t: 0, index }; return; }
     this.app.act(a.id);
   }

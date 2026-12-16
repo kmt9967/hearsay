@@ -1,17 +1,35 @@
 // Keyboard, mouse and gamepad, turned into one small set of intentions.
 const KEY = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  ShiftLeft: 'run', ShiftRight: 'run', Space: 'brake', KeyE: 'act', Enter: 'act', Tab: 'book', KeyN: 'book', KeyM: 'map', Escape: 'back', KeyP: 'back', KeyQ: 'lookl', KeyR: 'lookr',
+  ShiftLeft: 'run', ShiftRight: 'run', Space: 'brake', KeyE: 'act', Enter: 'act', Tab: 'book', KeyN: 'book', KeyM: 'map', Escape: 'back', KeyP: 'back', KeyQ: 'lookl', KeyR: 'lookr', KeyT: 'auto',
 };
+/** What a player may move to another key, with the key it has at the start. Arrows, Enter and Esc always work. */
+export const BIND = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft', act: 'KeyE', brake: 'Space', book: 'Tab', map: 'KeyM', auto: 'KeyT', lookl: 'KeyQ', lookr: 'KeyR' };
+const SPARE = { run: 'ShiftRight' }, FIXED = new Set(['Escape', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+export const codeOf = (options, name) => options.keys?.[name] ?? BIND[name];
+export const keyName = (code) => code.replace(/^(Key|Digit)/, '').replace(/^(Shift|Control|Alt|Meta)(Left|Right)$/, (_, k, side) => (side === 'Left' ? k : `Right ${k}`)).replace(/([a-z])([A-Z0-9])/g, '$1 $2');
+/** Gives an action a new key. Whoever had that key gets the old one in exchange. Returns false for keys that cannot be used. */
+export function rebind(options, name, code) {
+  if (FIXED.has(code) || /^(Digit|Numpad|F)\d/.test(code)) return false;
+  const keys = { ...options.keys }, old = codeOf(options, name), other = Object.keys(BIND).find((n) => n !== name && codeOf(options, n) === code);
+  keys[name] = code; if (other) keys[other] = old;
+  options.keys = keys; return true;
+}
+export function keymap(options) {
+  const map = { ...KEY };
+  for (const [name, code] of Object.entries(BIND)) if (codeOf(options, name) !== code) { delete map[code]; if (SPARE[name]) delete map[SPARE[name]]; }
+  for (const name of Object.keys(BIND)) map[codeOf(options, name)] = name;
+  return map;
+}
 const PAD = { 0: 'act', 1: 'back', 2: 'alt', 3: 'book', 5: 'run', 7: 'run', 8: 'map', 9: 'back' };
 
 export class Input {
   /** onPress(name, index) fires once per press; `held` says what is down now. */
   constructor(canvas, options, onPress) {
-    Object.assign(this, { canvas, options, onPress, held: {}, yaw: 0, pitch: 0, pad: {}, stick: null, playing: false });
+    Object.assign(this, { canvas, options, onPress, held: {}, yaw: 0, pitch: 0, pad: {}, stick: null, playing: false, keys: keymap(options) });
     addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement && e.code !== 'Escape') return;
-      const name = KEY[e.code], digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+      const name = this.keys[e.code], digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
       if (name === 'book' || name === 'map' || (this.playing && name)) e.preventDefault();
       if (e.repeat) return;
       if (digit) return this.onPress('digit', +digit[1]);
@@ -19,7 +37,7 @@ export class Input {
       this.held[name] = true;
       this.onPress(name);
     });
-    addEventListener('keyup', (e) => { const name = KEY[e.code]; if (name) this.held[name] = false; });
+    addEventListener('keyup', (e) => { const name = this.keys[e.code]; if (name) this.held[name] = false; });
     addEventListener('blur', () => { this.held = {}; });
     canvas.addEventListener('mousedown', () => { if (this.playing && !document.pointerLockElement) this.lock(); });
     addEventListener('mousemove', (e) => {
@@ -28,6 +46,7 @@ export class Input {
       this.pitch += e.movementY * 0.0019 * options.look * (options.invert ? -1 : 1);
     });
   }
+  rebound() { this.keys = keymap(this.options); this.held = {}; }
   lock() { try { this.canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here; dragging still works */ } }
   release() { if (document.pointerLockElement) document.exitPointerLock(); }
 

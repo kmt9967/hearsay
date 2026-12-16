@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0: Lantern Night, and more ways to play (16 December 2026)
+
+- **Lantern Night.** On the second evening the town gathers in Lantern Gardens. Whoever is surest it was you speaks against you, and whoever likes you most speaks for you. You may take the step once, with proof or without, and everybody in earshot makes up their own mind. Nobody's part is scripted: it follows from what they believe by then.
+- It is the strongest single move in the game. In 60 games each, a scripted detective who stays away is cleared 9 times, and one who speaks is cleared 34 times.
+- **Accessibility:** every key can be moved, slow work can run without holding a key, the town can run at down to half speed, messages can stay up to three times as long, high contrast, and orange and blue instead of red and green. A test keeps all text at a contrast of 4.5 to 1 or better in every choice.
+- **The harbour:** boats have real hulls, and the burned Marigold shows her ribs.
+- A whole game was played in real time for the first time (31 minutes, no errors, memory flat). Its first attempt caught a crash that is fixed in this version.
+- The options page no longer loses its heading with the largest text.
+
 ## 0.8.0: weather and the morning paper (16 December 2026)
 
 - **The Saltmarrow Bell comes out at eight.** Juno Reyes prints what she believes: a name if she is sure enough, the strongest story she has heard, the mood of the jury and the weather. Everyone who reads it shifts a little. Reach her the evening before and the town hears your side at breakfast.

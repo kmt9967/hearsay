@@ -9,6 +9,7 @@ import { chased, heatOf, updateLaw, WARDENS } from './law.js';
 import { Jobs } from './jobs.js';
 import { Case } from './case.js';
 import { remember, scheme, updateWill } from './will.js';
+import { nightActions, speakUp, updateNight } from './night.js';
 import { weather } from './weather.js';
 import { printPaper } from './paper.js';
 
@@ -73,6 +74,7 @@ export class Game {
     if (!s.player.hidden) (s.player.car ? this.drive(dt, input) : this.walk(dt, input));
     this.moveTraffic(dt);
     updateWill(this, dt);
+    updateNight(this);
     updatePeople(this, dt);
     updateLaw(this, dt);
     this.jobs.update(dt);
@@ -159,6 +161,7 @@ export class Game {
     const s = this.state, p = s.player, out = [];
     if (s.ended) return out;
     if (p.car) { if (Math.abs(this.car(p.car).v) < 3) out.push({ id: 'exit', label: 'Get out' }); return out; }
+    if (!chased(s)) out.push(...nightActions(this));
     const someone = CAST.map((c) => c.id).filter((id) => !s.npcs[id].inside && !s.npcs[id].riding && s.npcs[id].chase <= 0 && s.npcs[id].down <= 0 && dist(s.npcs[id], p) < 2.8)
       .sort((a, b) => dist(s.npcs[a], p) - dist(s.npcs[b], p))[0];
     if (someone && !chased(s)) out.push({ id: `talk:${someone}`, label: `Talk to ${BY_ID[someone].name}` });
@@ -186,6 +189,7 @@ export class Game {
     else if (verb === 'paint') { s.money -= 30; this.car('van').paint = arg; this.emit('look', { what: 'van', to: arg }); }
     else if (verb === 'sleep') { if (s.job) this.jobs.fail('You slept through it.'); this.skip(+arg); p.wind = 1; this.emit('slept', { hours: +arg }); }
     else if (verb === 'leave') { s.money -= FERRY_PRICE; s.ended = { how: 'left' }; this.emit('end', s.ended); }
+    else if (verb === 'speak') speakUp(this, arg);
     else if (verb === 'talk') { this.talkingTo = arg; if (!s.met.includes(arg)) s.met.push(arg); this.emit('talk', { id: arg }); }
     else this.case.act(id);
     return true;

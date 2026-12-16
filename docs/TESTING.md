@@ -4,41 +4,54 @@ Measured on 2026-12-15 on an Intel Core i5-8350U laptop with Intel UHD 620 graph
 
 Version 0.6.0.
 
-## Simulation tests: 28 of 28 pass
+## Simulation tests: 32 of 32 pass
 
 `npm test` checks, among other things, that the same seed and inputs give the same game, that nobody learns what they could not see or hear, that descriptions stop fitting when you change, that every door can be reached, and that saves load back exactly. Eight of them cover what people do on their own: carrying a word, working against you, asking for money, and remembering.
 
-## Browser playthrough: 13 of 13 pass
+## Browser playthrough: 16 of 16 pass
 
 `npm run build && npm run browser` opens the built game in real Chrome, with key presses and clicks. It starts a game, walks, talks, opens every notebook page, finishes a job, drives, is chased, saves, reloads and reaches the hearing. Some steps set up the scene directly (the time of day, a warden's belief) so the run stays short. The full record is in `test/browser-report.json`.
 
-### Frame times at 1920x1080, high quality
+### Frame times at 1920x1080, high quality (0.9.0)
 
-| Scene | Median, 0.5.0 | 95th percentile, 0.5.0 | Median, 0.6.0 | 95th percentile, 0.6.0 |
+| Scene | Median | 95th percentile | 99th percentile | Picture resolution |
 |---|---|---|---|---|
-| Walking by day | 16.7 ms | 16.8 ms | 16.7 ms | 33.4 ms |
-| Driving | 16.7 ms | 17.0 ms | 16.7 ms | 33.5 ms |
-| Night market | 16.7 ms | 16.9 ms | 16.8 ms | 33.6 ms |
+| Walking by day | 16.7 ms | 17.1 ms | 17.2 ms | 100% |
+| Driving | 16.7 ms | 17.2 ms | 17.3 ms | 100% |
+| Evening and night | 16.7 ms | 17.2 ms | 17.3 ms | 100% |
 
-The display runs at 60 Hz, so 16.7 ms is the best it can show. During the 0.6.0 runs the laptop had about 1.2 GB of memory free and a remote-desktop program was active, and some frames were dropped. An earlier 0.6.0 run was worse while driving (33.3 ms median, with pauses over a second). The scene and draw calls are the same in both versions, and one simulation step takes 0.04 ms on average, so we think the other load caused it. We have not repeated the test on a quiet machine.
+The display runs at 60 Hz, so 16.7 ms is the best it can show. Laptop: Intel i5-8350U, UHD 620 graphics, 8 GB. The laptop was otherwise quiet. Runs of earlier versions on the same laptop while it was busy dropped frames and lowered the resolution to 55%; see the section on pauses below.
 
-## Bots (0.8.0)
+## One whole game in real time (0.9.0)
 
-`npm run bots` plays whole games without a screen, about a second each.
+`node tools/long.mjs` plays from the first morning to the hearing at normal speed, taking jobs, walking, talking and opening the notebook, and measures once a minute.
+
+| | First minute | Last minute |
+|---|---|---|
+| Memory used by the game's code | 18.5 MB | 19.5 MB |
+| Shapes on the graphics chip | 58 | 61 |
+| Saved game | 13 KB | 46 KB |
+| Median frame | 16.7 ms | 16.7 ms |
+
+The run took 31 minutes at 1600x900 without errors. The median was 16.7 ms in every minute. In 4 of the 31 minutes the 95th percentile was above 20 ms, at worst 83 ms. The first attempt found a crash when the notebook was opened on Lantern Night; it is fixed, and two tests now cover it.
+
+## Bots (0.9.0)
+
+`npm run bots 60` plays whole games without a screen, about a second each.
 
 | Player | Games | Cleared | Exiled | Jurors won, average |
 |---|---|---|---|---|
-| Idle: does nothing | 24 | 0 | 24 | 0 |
-| Worker: only takes jobs | 24 | 0 | 24 | 0 |
-| Detective: finds proof and shows it to jurors | 40 | 6 | 34 | 1.5 of 7 |
-| Press: the same, but shows the reporter first | 40 | 15 | 25 | 2.6 of 7 |
+| Detective: finds proof and shows it to jurors | 60 | 9 | 51 | 1.1 of 7 |
+| Press: the same, but shows the reporter first | 60 | 25 | 35 | 2.8 of 7 |
+| Speaker: the same as the detective, and speaks on Lantern Night | 60 | 34 | 26 | 3.4 of 7 |
+| Both | 60 | 27 | 33 | 2.9 of 7 |
 
-So doing nothing never wins, honest work alone never wins, and the morning paper is worth planning for. These are scripted players with one fixed plan each. They say little about how hard the game is for a person.
+The idle player and the one who only works lost all of their 60 games. These are scripted players with one fixed plan each. They say little about how hard the game is for a person.
 
 ## Not tested
 
 - **No human has playtested it yet.** Whether it is fun, clear and fairly paced is unknown until people play.
-- Firefox, Safari, macOS, Linux and gamepads.
+- Firefox, Safari, macOS, Linux and gamepads. Screen readers: the walking part of the game is visual and cannot be played with one.
 - Sound was checked only for running without errors, not by ear.
 
 ## Pauses on the test laptop (0.7.0)

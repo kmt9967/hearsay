@@ -30,7 +30,7 @@ export function drawMini(canvas, game, yaw, goal) {
   c.translate(n / 2, n / 2); c.rotate(yaw - Math.PI); c.scale(k, k); c.translate(-p.x, -p.z);
   c.drawImage(drawing(), 0, 0, WIDTH, SHORE + 40);
   for (const car of game.state.cars) if (car.id === 'van' && p.car !== 'van') dot(c, car.x, car.z, 2, '#efe6d2', '#0f1830');
-  for (const q of inSight(game)) { const o = game.state.npcs[q.id]; dot(c, o.x, o.z, q.warden ? 2.4 : 1.6, q.warden ? (o.chase > 0 ? '#ff6f59' : '#7db4ff') : '#efe6d2', '#0f1830'); }
+  for (const q of inSight(game)) { const o = game.state.npcs[q.id]; dot(c, o.x, o.z, q.warden ? (o.chase > 0 ? 3.4 : 2.4) : 1.6, q.warden ? (o.chase > 0 ? '#ff6f59' : '#7db4ff') : '#efe6d2', '#0f1830'); }
   if (goal) { const d = dist(goal, p), m = Math.min(1, 50 / d); dot(c, p.x + (goal.x - p.x) * m, p.z + (goal.z - p.z) * m, 3, '#ffb45c', '#0f1830'); }
   arrow(c, p.x, p.z, p.a, 2.8);
 }

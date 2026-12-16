@@ -10,6 +10,10 @@ import { WARDENS, heatOf } from '../src/core/law.js';
 import { choose, options } from '../src/core/talk.js';
 import { recall, remember, scheme, sendWord, wordTargets } from '../src/core/will.js';
 import { Bot } from '../tools/bots.mjs';
+import { BIND, codeOf, keymap, keyName, rebind } from '../src/input.js';
+import { readFileSync } from 'node:fs';
+import { plan } from '../src/core/people.js';
+import { STEP_AT, comesToNight } from '../src/core/night.js';
 
 const run = (g, sec, input = {}) => { for (let t = 0; t < sec; t += 1 / 30) g.step(1 / 30, input); };
 const place = (g, id, x, z) => Object.assign(g.state.npcs[id], { x, z, inside: false, path: null, chat: 0 });
@@ -180,4 +184,46 @@ test('the morning paper prints what Juno believes and moves its readers', () => 
   assert.equal(good.p.top, 'vane'); assert.ok(good.now > good.was); assert.match(good.p.head, /Vane/);
   assert.equal(bad.p.stories.length >= 1, true); assert.ok(bad.p.sky.length > 5);
   for (const m of Object.values(good.g.state.minds)) assert.ok(Math.abs(Object.values(m.guilt).reduce((a, b) => a + b, 0) - 1) < 1e-6);
+});
+
+test('keys can be moved, swapped and put back', () => {
+  const o = { keys: {} }, was = keymap(o);
+  assert.equal(was.KeyE, 'act'); assert.equal(was.ShiftRight, 'run');
+  assert.equal(rebind(o, 'act', 'KeyF'), true); assert.equal(keymap(o).KeyF, 'act'); assert.equal(keymap(o).KeyE, undefined); assert.equal(keymap(o).Enter, 'act');
+  rebind(o, 'up', 'KeyS'); assert.equal(codeOf(o, 'down'), 'KeyW'); assert.equal(keymap(o).KeyS, 'up'); assert.equal(keymap(o).KeyW, 'down');
+  for (const code of ['Escape', 'Enter', 'ArrowUp', 'Digit3', 'Numpad1', 'F5']) assert.equal(rebind(o, 'act', code), false);
+  for (const name of Object.keys(BIND)) assert.equal(Object.values(keymap(o)).includes(name), true);
+  o.keys = {}; assert.deepEqual(keymap(o), was);
+  assert.deepEqual(['KeyE', 'ShiftLeft', 'ShiftRight', 'Space', 'BracketLeft'].map(keyName), ['E', 'Shift', 'Right Shift', 'Space', 'Bracket Left']);
+});
+
+test('text keeps a contrast of at least 4.5 to 1 in every colour choice', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8'), read = (sel) => Object.fromEntries([...css.slice(css.indexOf(sel)).split('}')[0].matchAll(/(--\w+): (#[0-9a-f]{3,6})/gi)].map((m) => [m[1], m[2].length === 4 ? m[2].replace(/[0-9a-f]/gi, '$&$&') : m[2]]));
+  const lum = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const base = read(':root {'), blue = read("body[data-colours='orange']"), high = read("body[data-contrast='high']");
+  for (const c of [base, { ...base, ...blue }, { ...base, ...high }, { ...base, ...blue, ...high }]) {
+    for (const [text, back] of [['--paper', '--ink'], ['--paper', '--ink2'], ['--lamp', '--ink'], ['--good', '--ink'], ['--bad', '--ink'], ['--ink', '--paper'], ['--ink', '--paper2'], ['--badInk', '--paper'], ['--goodInk', '--paper'], ['--ink', '--good'], ['--ink', '--bad']]) assert.ok(ratio(c[text], c[back]) >= 4.5, `${text} on ${back}: ${ratio(c[text], c[back]).toFixed(2)}`);
+  }
+});
+
+test('on Lantern Night the town gathers, people speak, and you may speak once', () => {
+  const run = (how) => {
+    const g = new Game(12); g.state.t = (24 + 17.4) * 20; if (how === 'proof') g.state.clues.push('salvage', 'ledger');
+    for (let t = 0; t < 20 * 3.4; t += 0.1) g.update(0.1, {});
+    const here = CAST.filter((p) => dist(g.state.npcs[p.id], STEP_AT) < 15 && !g.state.npcs[p.id].inside).map((p) => p.id);
+    Object.assign(g.state.player, { x: STEP_AT.x, z: STEP_AT.z }); const events = g.drain();
+    const near = JURORS.filter((j) => here.includes(j)), sum = () => near.reduce((a, j) => a + g.state.minds[j].guilt.player, 0), was = sum();
+    const label = g.actions().map((a) => a.id); if (how) assert.ok(g.act(`speak:${how}`), `${how} is not on offer: ${label}`);
+    return { g, here, near, events, shift: sum() - was, after: g.actions().map((a) => a.id), label };
+  };
+  const none = run(null); assert.ok(none.here.filter(comesToNight).length >= 10, `only ${none.here.length} came`); assert.ok(none.near.length >= 4);
+  assert.ok(none.events.some((e) => e.type === 'gather')); assert.ok(none.events.some((e) => e.type === 'speech' && e.by !== 'player' && e.shift > 0)); assert.ok(!none.label.includes('speak:proof'));
+  const plea = run('plea'), proof = run('proof'); assert.ok(plea.shift < 0); assert.ok(proof.shift < plea.shift); assert.ok(!plea.after.some((a) => a?.startsWith('speak')));
+  const old = JSON.parse(none.g.save()); delete old.night; const again = Game.load(JSON.stringify(old)); for (let i = 0; i < 50; i++) again.update(0.1, {});
+  for (const m of Object.values(proof.g.state.minds)) assert.ok(Math.abs(Object.values(m.guilt).reduce((a, b) => a + b, 0) - 1) < 1e-6);
+});
+
+test('everybody always means to be at a place that exists', () => {
+  for (const p of CAST) for (let day = 1; day <= 4; day++) for (let h = 0; h < 24; h += 0.25) { const { place } = plan(p.id, h, day); assert.ok(DOORS[place], `${p.id} on day ${day} at ${h}: ${place}`); }
 });

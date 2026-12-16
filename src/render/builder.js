@@ -54,6 +54,23 @@ export class Builder {
     for (let k = 0; k < 4; k++) this.tri(q[k], q[(k + 1) % 4], t, col);
   }
 
+  /** A boat's hull, stern at z and bow at z + l: full amidships, pointed and raised at the bow, with a rail and a deck. */
+  hull(x, z, l, w, h, col, deck, rail = '#e6dfcf') {
+    const N = 10, low = color('#5a2f28'), c = color(col), r = color(rail), dk = color(deck);
+    const at = (i) => { const t = i / N, half = w * (t < .45 ? .8 + .2 * Math.sin(t / .45 * Math.PI / 2) : Math.cos((t - .45) / .55 * Math.PI / 2) ** .75), top = h + w * (.1 * (1 - t) ** 3 + .34 * t ** 3); return { z: z + l * t, half: i === N ? 0 : half, top }; };
+    const band = (p, q, y0, y1, k0, k1, tone) => {                              // one strip of planks on each side
+      const P = (s, o, y, k) => v(x + s * o.half * k, y(o), o.z - (1 - k) * (o.z - z) * .12);
+      this.quad(P(1, q, y0, k0), P(1, p, y0, k0), P(1, p, y1, k1), P(1, q, y1, k1), tone); this.quad(P(-1, p, y0, k0), P(-1, q, y0, k0), P(-1, q, y1, k1), P(-1, p, y1, k1), tone);
+    };
+    for (let i = 0; i < N; i++) {
+      const p = at(i), q = at(i + 1), water = () => -.72, top = (o) => o.top, edge = (o) => o.top + .16;
+      band(p, q, () => -1.8, water, .6, .88, low); band(p, q, water, top, .88, 1, c); band(p, q, top, edge, 1.03, 1.03, r);
+      this.quad(v(x - p.half, p.top - .12, p.z), v(x - q.half, q.top - .12, q.z), v(x + q.half, q.top - .12, q.z), v(x + p.half, p.top - .12, p.z), dk);
+    }
+    const s = at(0), W = s.half, back = (y0, k0, y1, k1, tone) => this.quad(v(x + W * k0, y0, z), v(x - W * k0, y0, z), v(x - W * k1, y1, z), v(x + W * k1, y1, z), tone);
+    back(-1.8, .6, -.72, .88, low); back(-.72, .88, s.top, 1, c); back(s.top, 1.03, s.top + .16, 1.03, r);
+  }
+
   /** The same triangles sorted into squares of the town, so whatever is out of sight is never drawn. */
   pieces(size) {
     const out = new Map();

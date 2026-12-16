@@ -3,9 +3,10 @@ import { Sound } from './audio/audio.js';
 import { BY_ID } from './core/cast.js';
 import { DOORS, route } from './core/city.js';
 import { Game } from './core/game.js';
+import { STEP_AT, lanternNight } from './core/night.js';
 import { plan } from './core/people.js';
 import { dist } from './core/rng.js';
-import { Input } from './input.js';
+import { Input, codeOf, keyName } from './input.js';
 import { View } from './render/view.js';
 import { $, first } from './ui/dom.js';
 import { Hud } from './ui/hud.js';
@@ -23,7 +24,7 @@ const query = new URLSearchParams(location.search);
 // The first few minutes teach by doing. Each step ends when the player has really done it.
 const STEPS = [
   { title: 'Talk to Odile', text: 'She runs the café, and she is the one friend you have.', who: 'odile', done: (a) => a.game.talkingTo === 'odile' || a.game.state.flags.toldOdile },
-  { title: 'Earn some money', text: 'Open your notebook with Tab and take a job under Work.', done: (a) => a.game.state.job || a.game.state.stats.jobs > 0 },
+  { title: 'Earn some money', text: (a) => `Open your notebook with ${keyName(codeOf(a.options, 'book'))} and take a job under Work.`, done: (a) => a.game.state.job || a.game.state.stats.jobs > 0 },
   { title: 'Finish the job', text: 'Follow the orange marker.', done: (a) => a.game.state.stats.jobs > 0 },
   { title: 'Watch it travel', text: 'Whoever saw that will pass it on. Open the Wire in your notebook.', done: (a) => a.game.state.flags.wire },
   { title: 'Find proof', text: 'The Case page in your notebook lists four ways to learn who burned the ferry.', done: (a) => a.game.state.clues.length > 0 },
@@ -32,7 +33,7 @@ const STEPS = [
 
 class App {
   constructor() {
-    this.options = { volume: 0.7, music: 0.6, look: 1, text: 1, quality: 'high', invert: false, alwaysRun: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...JSON.parse(store.get(OPT) ?? '{}') };
+    this.options = { volume: 0.7, music: 0.6, look: 1, text: 1, quality: 'high', invert: false, alwaysRun: false, tap: false, stay: 1, speed: 1, colours: 'red and green', contrast: false, keys: {}, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...JSON.parse(store.get(OPT) ?? '{}') };
     this.sound = new Sound(this.options);
     this.view = new View($('#view'), this.options);
     this.input = new Input($('#view'), this.options, (name, n) => this.press(name, n));
@@ -47,7 +48,7 @@ class App {
   }
   backdrop() { const g = new Game(5); g.state.t = 19.2 * 20; g.state.player.hidden = true; return g; }
   load(game) { this.game = game; this.wire = []; this.auto = null; this.pinned = game.state.flags.pinned ?? null; this.view.start(game); this.hud.bubbles.clear(); this.hud.jury = this.hud.ids = this.hud.taskKey = null; this.input.yaw = game.state.player.a; this.input.pitch = 0.05; }
-  applyOptions() { store.set(OPT, JSON.stringify(this.options)); document.documentElement.style.setProperty('--text', this.options.text); this.sound.volume(); this.view.resize(); }
+  applyOptions() { store.set(OPT, JSON.stringify(this.options)); document.documentElement.style.setProperty('--text', this.options.text); Object.assign(document.body.dataset, { colours: this.options.colours.split(' ')[0], contrast: this.options.contrast ? 'high' : '' }); this.input.rebound(); this.hud.ids = null; this.sound.volume(); this.view.resize(); }
 
   saved() { const t = store.get(SAVE); if (!t) return null; try { const g = Game.load(t); return g.state.ended ? null : g; } catch { return null; } }
   save() { if (this.now !== 'title' && !this.game.state.ended) store.set(SAVE, this.game.save()); }
@@ -72,7 +73,7 @@ class App {
   press(name, n) {
     const m = this.now;
     if (m === 'play') {
-      if (name === 'act') this.hud.use(); else if (name === 'digit') this.hud.use(n - 1); else if (name === 'step') { this.hud.sel = Math.max(0, this.hud.sel + n); } else if (name === 'book') this.mode('book'); else if (name === 'map') this.mode('book', 'map'); else if (name === 'back') this.mode('pause');
+      if (name === 'act') this.hud.use(); else if (name === 'digit') this.hud.use(n - 1); else if (name === 'step') { this.hud.sel = Math.max(0, this.hud.sel + n); } else if (name === 'book') this.mode('book'); else if (name === 'map') this.mode('book', 'map'); else if (name === 'auto') this.auto = this.auto ? null : {}; else if (name === 'back') this.mode('pause');
     } else if (m === 'talk') {
       if (name === 'digit') this.talk.choose(n - 1); else if (name === 'up' || name === 'down') this.talk.step(name === 'up' ? -1 : 1); else if (name === 'step') this.talk.step(n); else if (name === 'back') this.mode('play');
       else if (name === 'act' && document.activeElement?.tagName !== 'BUTTON') this.talk.choose();
@@ -89,16 +90,19 @@ class App {
   /** What to do next, for the panel on the left. */
   step() { const f = this.game.state.flags; f.step ??= 0; while (f.step < STEPS.length - 1 && STEPS[f.step].done(this)) f.step++; return STEPS[f.step]; }
   whereIs(id) { const n = this.game.state.npcs[id]; return n.inside ? DOORS[plan(id, this.game.hour(), this.game.day()).place] : n; }
+  night() { return lanternNight(this.game.hour(), this.game.day()) && !this.game.state.night?.spoke; }
   goal() {
     const job = this.game.jobs.target(); if (job) return job;
     if (this.pinned) return DOORS[this.pinned] ?? this.whereIs(this.pinned);
+    if (this.night()) return STEP_AT;
     const s = this.step(); return s.who ? this.whereIs(s.who) : null;
   }
   task() {
     const j = this.game.state.job;
     if (j) return { title: j.title, text: j.stage === 'pickup' ? (j.kind === 'fare' ? `Pick up ${first(j.giver)} by car. Your van is by your room.` : j.kind === 'lost' ? 'Look near the marker.' : 'Collect it at the marker.') : j.kind === 'letter' ? `Find ${BY_ID[j.who].name}. The marker moves with them.` : j.kind === 'round' ? `${j.stops.length} ${j.stops.length === 1 ? 'door' : 'doors'} left. Next: the marker.` : 'Take it to the marker.', left: j.left === null ? null : Math.ceil(j.left) };
     if (this.pinned) { const n = this.game.state.npcs[this.pinned]; return n ? { title: `Find ${BY_ID[this.pinned].name}`, text: n.inside ? 'They are indoors. Wait by the door, or come back later.' : 'Follow the marker.' } : { title: 'Your mark', text: 'Follow the marker, or clear it on the map.' }; }
-    const { title, text } = this.step(); return { title, text };
+    if (this.night()) return { title: 'Lantern Night', text: 'The town is in Lantern Gardens until ten. Anyone may take the step and speak, once.' };
+    const { title, text } = this.step(); return { title, text: typeof text === 'function' ? text(this) : text };
   }
   events() {
     for (const e of this.game.drain()) {
@@ -114,7 +118,7 @@ class App {
     }
   }
 
-  /** T walks to the marker without further input. Any key takes over again. */
+  /** T (or the key chosen for it) walks to the marker without further input. Any key takes over again. */
   steer() {
     const p = this.game.state.player, goal = this.goal();
     if (!goal || p.car || dist(p, goal) < 2 || Object.values(this.input.move()).some(Boolean)) { this.auto = null; return null; }
@@ -133,8 +137,8 @@ class App {
     const { game, view, input } = this;
     input.poll(dt);
     if (this.now === 'play') {
-      game.update(dt, (this.auto && this.steer()) || input.forGame(!!game.state.player.car));
-      this.hud.hold(dt, !!input.held.act); this.events();
+      game.update(dt * this.options.speed, (this.auto && this.steer()) || input.forGame(!!game.state.player.car));
+      this.hud.hold(dt, !!input.held.act || this.options.tap); this.events();
       if ((this.clock = (this.clock ?? 0) + dt) > 20) { this.clock = 0; this.save(); }
     } else if (this.now === 'title') { game.update(dt, {}); if (game.hour() > 23) game.state.t -= 5 * 20; this.events(); }
     if (this.now === 'title') view.orbit(t / 1000); else view.follow(game, input, dt);
@@ -144,7 +148,6 @@ class App {
   }
 }
 
-addEventListener('keydown', (e) => { if (e.code === 'KeyT' && app?.now === 'play') app.auto = app.auto ? null : {}; });
 let app = null;
 try { app = window.hearsay = new App(); document.body.classList.add('ready'); } catch (e) {
   console.error(e);

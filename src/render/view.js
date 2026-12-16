@@ -1,4 +1,5 @@
 // The renderer, the camera that follows you, and a resolution that adapts so slow machines stay smooth.
+import { lanternNight } from '../core/night.js';
 import * as THREE from 'three';
 import { BUILDINGS, SHORE } from '../core/city.js';
 import { CAST } from '../core/cast.js';
@@ -86,7 +87,7 @@ export class View {
   }
   draw(game, dt, now) {
     this.people.update(game, dt, now); this.cars.update(game, dt);
-    this.world.update(game.hour(), now, this.at, this.camera.position, game.weather());
+    this.world.update(game.hour(), now, this.at, this.camera.position, game.weather(), lanternNight(game.hour(), game.day()));
     this.gl.shadowMap.needsUpdate = this.odd = !this.odd;                        // shadows at half rate: nobody sees it, the graphics chip does
     this.gl.render(this.scene, this.camera);
   }
