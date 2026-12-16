@@ -8,6 +8,8 @@ Nobody in Saltmarrow knows anything they have not seen or been told. Take a car 
 
 ![Hearsay at night](docs/images/night.png)
 
+**[Play it in your browser](https://kmt9967.github.io/hearsay/)** · **[Watch the video, 2 minutes](https://youtu.be/2TlQYor8WTk)** · [Presentation (PDF)](deck/Hearsay.pdf) · [Releases](https://github.com/kmt9967/hearsay/releases)
+
 ## Play
 
 You need a computer with a keyboard and mouse or a gamepad, and a browser with WebGL 2 (current Chrome, Edge or Firefox). A full game takes about 25 minutes, and every game has a different culprit.
