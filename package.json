@@ -1,6 +1,6 @@
 {
   "name": "hearsay",
-  "version": "0.9.1",
+  "version": "1.0.0",
   "description": "An open-world game where the only wanted level is what people say about you.",
   "license": "MIT",
   "type": "module",

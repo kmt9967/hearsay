@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0: first complete release (16 December 2026)
 
 - Speech bubbles and names no longer cover each other.
 - People say different things when they have no news, and three witnesses no longer shout the same words.
