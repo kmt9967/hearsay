@@ -2,7 +2,7 @@
 // an ERRAND here overrides it: carry a word for you, work against you, or come over to speak to you.
 // Nobody is given an errand by a script. Each comes from what that person believes and how they feel.
 import { BY_ID, CAST, JURORS, SUSPECTS, trust } from './cast.js';
-import { PLACES, sees } from './city.js';
+import { called, sees } from './city.js';
 import { NAMES, normal, opinion, pointsAtPlayer } from './mind.js';
 import { chased, heatOf, WARDENS } from './law.js';
 import { plan } from './people.js';
@@ -98,7 +98,7 @@ function deliver(game, id, e) {
     text = look.paint ? `The wardens are looking for a ${look.paint} car. Get out of it.` : `The wardens have a description. ${look.coat[0].toUpperCase()}${look.coat.slice(1)} coat. Change it.`;
   } else if (e.kind === 'tip') {
     s.flags[`tip${day}`] = 1;
-    text = `${BY_ID[e.about].name.split(' ')[0]} slips off towards ${PLACES[plan(e.about, 20, day).place].name} after seven. Thought you would like to know.`;
+    text = `${BY_ID[e.about].name.split(' ')[0]} slips off towards ${called(plan(e.about, 20, day).place)} after seven. Thought you would like to know.`;
   } else if (e.kind === 'accuse') {
     s.flags[`accuse${id}`] = day;
     text = 'There goes the one who burned the Marigold!';

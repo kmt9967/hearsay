@@ -1,6 +1,6 @@
 // Work for hire. Offers are generated from who is around and what they think of you.
 import { BY_ID, CAST } from './cast.js';
-import { DOORS, PLACES, NODES, route } from './city.js';
+import { DOORS, PLACES, called, NODES, route } from './city.js';
 import { dist } from './rng.js';
 import { gossip, opinion, witness } from './mind.js';
 import { remember } from './will.js';
@@ -36,13 +36,13 @@ export class Jobs {
     }
     if (kind === 'round') {
       const stops = rng.shuffle(places.filter((q) => q !== p.work)).slice(0, 4);
-      return { id, kind, giver, from: p.work, stops, to: stops[3], pay: 70, limit: 150, what: 'the morning round', title: `${p.name}'s round`, text: `Four doors in one go: ${stops.map((q) => PLACES[q].name).join(', ')}. A van helps.` };
+      return { id, kind, giver, from: p.work, stops, to: stops[3], pay: 70, limit: 150, what: 'the morning round', title: `${p.name}'s round`, text: `Four doors in one go: ${stops.map((q) => called(q)).join(', ')}. A van helps.` };
     }
     const from = p.work, to = rng.pick(places.filter((q) => q !== from && dist(DOORS[q], DOORS[from]) > 70));
     const far = dist(DOORS[from], DOORS[to]);
-    if (kind === 'fare') return { id, kind, giver, from, to, pay: Math.round(30 + far / 4), limit: Math.round(50 + far / 3), title: `A ride for ${p.name}`, text: `Drive ${p.name} to ${PLACES[to].name}. People talk in cars.` };
+    if (kind === 'fare') return { id, kind, giver, from, to, pay: Math.round(30 + far / 4), limit: Math.round(50 + far / 3), title: `A ride for ${p.name}`, text: `Drive ${p.name} to ${called(to)}. People talk in cars.` };
     const what = rng.pick(GOODS);
-    return { id, kind, giver, from, to, pay: Math.round(25 + far / 5), limit: Math.round(45 + far / 3), what, title: `Deliver ${what}`, text: `From ${PLACES[from].name} to ${PLACES[to].name}.` };
+    return { id, kind, giver, from, to, pay: Math.round(25 + far / 5), limit: Math.round(45 + far / 3), what, title: `Deliver ${what}`, text: `From ${called(from)} to ${called(to)}.` };
   }
   accept(id) {
     const s = this.s, job = s.offers.find((j) => j.id === id);

@@ -18,7 +18,7 @@ export const PLACES = {
   market:   { name: 'Gull Market',        at: [3, 3], door: 's', kind: 'plaza' },
   cafe:     { name: 'Odile\'s Café',      at: [2, 3], door: 'n', kind: 'social' },
   press:    { name: 'The Saltmarrow Bell',at: [4, 3], door: 'n', kind: 'work' },
-  tailor:   { name: 'Needle & Tide',      at: [1, 3], door: 's', kind: 'wardrobe' },
+  tailor:   { name: 'SHOP', say: 'the SHOP', at: [1, 3], door: 's', kind: 'wardrobe' },
   warden:   { name: 'Warden Post',        at: [4, 2], door: 's', kind: 'law' },
   garage:   { name: 'Bram\'s Garage',     at: [1, 4], door: 's', kind: 'garage' },
   works:    { name: 'Cable Works',        at: [5, 4], door: 's', kind: 'work' },
@@ -27,6 +27,9 @@ export const PLACES = {
   wreck:    { name: 'Pier 4 (the wreck)', at: [1, 5], door: 's', kind: 'pier' },
   ferry:    { name: 'Night Ferry',        at: [6, 5], door: 's', kind: 'pier' },
 };
+
+/** A place's name inside a sentence. */
+export const called = (id) => PLACES[id].say ?? PLACES[id].name;
 
 export const blockRect = (i, j) => ({
   x0: ROAD + i * PITCH, z0: ROAD + j * PITCH, x1: ROAD + i * PITCH + BLOCK, z1: ROAD + j * PITCH + BLOCK,

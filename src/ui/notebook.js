@@ -1,7 +1,7 @@
 // Your notebook: who tells whom (the Wire), the jury, the case, work for hire, and the map.
 import { BY_ID, CAST, JURORS, SUSPECTS } from '../core/cast.js';
 import { CLUES, clueText, MOTIVE } from '../core/case.js';
-import { DOORS, PLACES } from '../core/city.js';
+import { DOORS, PLACES, called } from '../core/city.js';
 import { plan } from '../core/people.js';
 import { retell } from '../core/talk.js';
 import { MEMORY } from '../core/will.js';
@@ -66,7 +66,7 @@ export class Notebook {
   person(id) {
     const s = this.app.game.state, p = BY_ID[id], met = s.met.includes(id), m = s.minds[id], g = this.app.game, where = plan(id, g.hour(), g.day()).place, b = blame(s, id);
     const head = h('header', {}, face(id, 64), h('div', {}, h('h3', {}, met ? p.name : `The ${p.role}`), h('p', {}, `${p.role[0].toUpperCase()}${p.role.slice(1)}${JURORS.includes(id) ? ', on the jury' : ''}${met ? `. ${stance(s, id)}.` : ''}`)));
-    const find = h('button', { class: 'plain', onclick: () => this.pin(id) }, `Find them (likely near ${PLACES[where].name})`);
+    const find = h('button', { class: 'plain', onclick: () => this.pin(id) }, `Find them (likely near ${called(where)})`);
     if (!met) return h('aside', {}, head, h('p', {}, 'You have not spoken yet. You know nothing of what they believe.'), find);
     const guilt = Object.entries(m.guilt).sort((x, y) => y[1] - x[1]);
     const said = Object.entries(m.beliefs).sort((x, y) => y[1].conf * y[1].sev - x[1].conf * x[1].sev).slice(0, 4);

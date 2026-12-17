@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1: a shop you can find (17 December 2026)
+
+- The tailor's is now called SHOP on its sign, on the map and in what people say, because a player could not tell where to change coats.
+
 ## 1.0.0: first complete release (16 December 2026)
 
 - Speech bubbles and names no longer cover each other.
