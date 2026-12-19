@@ -10,9 +10,11 @@ Nobody in Saltmarrow knows anything they have not seen or been told. Take a car 
 
 **[Play it in your browser](https://kmt9967.github.io/hearsay/)** · **[Watch the video, 2 minutes](https://youtu.be/2TlQYor8WTk)** · [Presentation (PDF)](deck/Hearsay.pdf) · [Releases](https://github.com/kmt9967/hearsay/releases)
 
+> **The game at the link is version 2.2.0.** Its finished build is in [`site/`](site), with the licence of everything in it in [`site/credits.txt`](site/credits.txt). The source in this repository is version 1.0.1, the first public release, and the pictures, measurements and technical notes below describe that version.
+
 ## Play
 
-You need a computer with a keyboard and mouse or a gamepad, and a browser with WebGL 2 (current Chrome, Edge or Firefox). A full game takes about 25 minutes, and every game has a different culprit.
+You need a computer with a keyboard and mouse or a gamepad, or a phone held sideways (touch controls, tested only on an emulated phone so far), and a browser with WebGL 2 (current Chrome, Edge or Firefox). A full game takes about 25 minutes, and every game has a different culprit.
 
 | Key | What it does |
 |---|---|
@@ -56,7 +58,9 @@ npm run browser    # plays the built game in real Chrome and measures frame time
 | three.js | 3D rendering library |
 | esbuild, playwright-core | Bundling and browser testing |
 
-No image, model, voice or music generator was used. The town, people, portraits, sounds and music are all made by the code in this repository.
+In version 1.0.1 no image, model, voice or music generator was used: the town, people, portraits, sounds and music are all made by the code in this repository.
+
+Version 2.2.0 adds work by others. The voices are computer generated with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M). The people and their movements come from the Microsoft Rocketbox Avatar Library, the vehicles from Sketchfab authors under CC BY 4.0, and the surface photographs from Poly Haven. Every one is named in [`site/credits.txt`](site/credits.txt).
 
 ## How it is built
 
@@ -69,9 +73,9 @@ On an Intel i5-8350U laptop with Intel UHD 620 graphics and 8 GB of memory, in C
 ## Limits
 
 - No human playtest has been recorded yet. Balance comes from scripted players only.
-- No touch controls, so it does not play on phones.
-- English only. No voice acting: speech is text with murmured sound.
+- Version 2.2.0 has not been tried on a real phone.
+- English only. Voices are computer generated.
 
 ## Licence
 
-Code is [MIT](LICENSE). Fonts are Bricolage Grotesque and Atkinson Hyperlegible, both under the SIL Open Font License. See [docs/ASSETS.md](docs/ASSETS.md).
+Code is [MIT](LICENSE). The people, vehicles, photographs and voices in `site/` have their own licences, listed in [`site/credits.txt`](site/credits.txt). Fonts are Bricolage Grotesque and Atkinson Hyperlegible, both under the SIL Open Font License. See [docs/ASSETS.md](docs/ASSETS.md).

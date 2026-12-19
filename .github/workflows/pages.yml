@@ -1,4 +1,6 @@
-name: Test and publish
+# Publishes the finished build in site/ as it is, after checking every file against site/version.json.
+# To go back to an earlier version, revert the commit that changed site/ and push.
+name: Publish
 on:
   push: { branches: [main] }
   workflow_dispatch:
@@ -9,13 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+      - name: Check every file
+        run: |
+          cd site
+          jq -r '.files | to_entries[] | "\(.value)  \(.key)"' version.json | sha256sum --check --quiet --strict
+          test "$(find . -type f ! -name version.json | wc -l)" = "$(jq '.files | length' version.json)"
       - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
+        with: { path: site }
   publish:
     needs: build
     runs-on: ubuntu-latest

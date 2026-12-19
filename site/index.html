@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Hearsay</title>
+<meta name="description" content="An open town where the only wanted level is what people say about you.">
+<meta name="theme-color" content="#0f1830">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="main.css?f1cad1d4">
+</head>
+<body data-mode="title">
+<canvas id="view" aria-label="The town of Saltmarrow"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<section id="hud" aria-label="Status">
+  <div id="top"><b id="time"></b><span id="left"></span><p id="sky" hidden></p><span class="purse"><b id="money"></b> crowns</span><span id="hp" hidden><i></i><em>Hurt</em></span></div>
+  <div id="stand"><span id="word"></span><div class="bar"><i id="heat"></i></div><div id="jury"></div><span id="juryText"></span></div>
+  <div id="task"></div>
+  <canvas id="mini" width="176" height="176"></canvas>
+  <div id="speed" hidden><b>0</b><span>km/h</span><em id="state"></em></div>
+  <div id="where" aria-live="polite"></div>
+  <div id="tail" hidden><span id="tailName"></span><div class="bar"><i id="tailBar"></i></div></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <ol id="prompts"></ol>
+</section>
+<section id="talk" role="dialog" aria-label="Conversation" hidden></section>
+<section id="shop" role="dialog" aria-label="Shop" hidden></section>
+<section id="book" role="dialog" aria-label="Notebook" hidden><div id="tabs" role="tablist"></div><div id="page" role="tabpanel"></div></section>
+<section id="screen"></section>
+<script type="module" src="main.js?97513d52"></script>
+<noscript>Hearsay needs JavaScript.</noscript>
+</body>
+</html>
