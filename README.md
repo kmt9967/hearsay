@@ -182,7 +182,7 @@ This repository is a clean copy of the released source. It was developed in a pr
 ## What we know is missing
 
 - **No real phone has been tested.** The touch controls were checked in Chrome's phone emulation only.
-- **Speed depends on your computer.** On our test laptop (Intel Core i5-8350U, UHD 620 graphics) the live game ran at 26 to 29 frames a second on Medium, held to 30. Lower the picture quality under Options if it is slow.
+- **Speed depends on your computer.** On our test laptop (Intel Core i5-8350U, UHD 620 graphics) the live game ran at 21 to 29 frames a second on Medium, held to 30; it is slower when the laptop is hot. Lower the picture quality under Options if it is slow.
 - **The first visit is long:** about 26 MB before you can play, 16 to 23 seconds on our laptop, and more as you meet people.
 - Most buildings are fronts only. Fourteen places can be entered.
 - **Small faults we found while filming, still in 2.2.0.** A haircut from the barber sits too far forward on the head (hats and the hair you start with fit). On the touch controls, the Gas button slides over Brake while you hold it, and a status box covers part of the SHOP menu; the controls still work. A car stopped across a kerb stays level, so its wheels on the road side can hang up to 14 cm above the ground.

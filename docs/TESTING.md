@@ -14,6 +14,14 @@ Everything on this page was done by software unless it says otherwise. The test 
 
 **Speed on the test laptop**, from the published address at 1920x1080 on Medium (drawn at 1224x688), held to 30 pictures a second because the laptop slows itself down when hot: 28.7 on foot, 26.5 driving, 27.7 at night, on average. The usual frame took 33.4 ms. The first visit took 16 to 23 seconds to load here and fetched about 26 MB.
 
+**Run again on 20 December 2026**, with the laptop warmer and our internet connection slow (about 0.85 MB a second):
+
+- The published address on an emulated phone: 15 of 15.
+- The published address in desktop Chrome, three runs: 23, 23 and 18 of 24. In the first two only the visit to the SHOP failed, which the slowed laptop did not finish in time; on its own it passed. In the third, the page took more than 30 seconds to load again, and the steps after it failed with it. Every step that failed in one run had passed in another run or on 19 December.
+- The same 276 files, checked by checksum against the published ones and served from the laptop itself: 24 of 24, at 25.7 frames a second on foot, 21.4 driving and 21.6 at night.
+
+So on a slow connection the first visit can take over 30 seconds.
+
 **Whole games by scripted players.** GitHub's machines played 120 whole games of this version without a screen, 20 for each kind of player (the "Balance" workflow, 20 December 2026; `npm run bots 20`):
 
 | Player | Cleared | Exiled | Jurors won, average | Longest time stuck |
