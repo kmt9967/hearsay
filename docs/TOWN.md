@@ -53,7 +53,7 @@ Port Townsend grew along its shore, with mills, docks and later a highway strip 
 | Roads | ≈ 4.4 km | ≈ 8.6 km (town grid 7.95 km + Ridge Road 0.68 km) |
 | Named places on the map | 17 | 38 (17 + 16 in the east districts + 5 in the hills) |
 | Buildings | 166 | 243, plus 7 in the hills |
-| Rooms you can walk into | unchanged by this phase | unchanged (Phase E) |
+| Rooms you can walk into | 8 | 14 |
 
 The old town is drawn exactly as before: the new parts use their own random seeds, so every existing building, car and tree is where it was.
 

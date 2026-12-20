@@ -30,4 +30,10 @@ Justice (cleared, right person named), not proven, the wrong name, exiled, or bu
 
 ## Look and sound
 
-A harbour town at blue hour: warm windows and lamps against cold sky. Flat colour and simple shapes, so a 2018 laptop can draw the whole town at once. The notebook is paper; everything on the street is ink. The sea, engine, footsteps, murmurs and the slow waltz are synthesised while you play, and the band speeds up when you are chased.
+A coastal town in the light of real photographs: brick, slate, cobble and wet asphalt, warm windows and lamps against a cold evening sky. Interface panels are ink blue, the notebook is paper, and the game's own words for people ("thinks you did it", "likes you") stand where other games put meters.
+
+Every sentence on screen can also be heard, in the speaker's own voice, from where they stand. Subtitles can be switched off. The sea, weather, engines, footsteps and the slow waltz are synthesised while you play, and the band speeds up when you are chased.
+
+## A town worth crossing
+
+Version 2.2.0 made the town four times bigger and gave it things to do that have nothing to do with the hearing: vehicles that each drive differently, time trials, postcards, work in the east, clothes and haircuts. They use their own dice, so they never change the mystery. They do not escape the idea either: a crash, a red light or a stolen motorcycle is something people see, and talk about.

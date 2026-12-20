@@ -2,6 +2,8 @@
 
 Every file that comes with the game, where it is from, its licence and what was changed. Nothing comes from GTA or any other game: no file, map, name, likeness or music. Saltmarrow, its people and its story are original.
 
+Files named `*_n.webp` and `*_d.webp` hold the relief and shine of the model with the same name, and `people.json`, `cars.json` and `bikes.json` are lists made by our own tools.
+
 ## Made for this game (MIT, this repository)
 
 | What | Made by |

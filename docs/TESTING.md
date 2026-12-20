@@ -14,6 +14,21 @@ Everything on this page was done by software unless it says otherwise. The test 
 
 **Speed on the test laptop**, from the published address at 1920x1080 on Medium (drawn at 1224x688), held to 30 pictures a second because the laptop slows itself down when hot: 28.7 on foot, 26.5 driving, 27.7 at night, on average. The usual frame took 33.4 ms. The first visit took 16 to 23 seconds to load here and fetched about 26 MB.
 
+**Whole games by scripted players.** GitHub's machines played 120 whole games of this version without a screen, 20 for each kind of player (the "Balance" workflow, 20 December 2026; `npm run bots 20`):
+
+| Player | Cleared | Exiled | Jurors won, average | Longest time stuck |
+|---|---|---|---|---|
+| Does nothing | 0 | 20 | 0 of 7 | 0 s |
+| Only does jobs | 0 | 20 | 0 of 7 | 2.1 s |
+| Finds proof, shows it to jurors | 2 | 18 | 0.75 of 7 | 1.2 s |
+| Proof, then the newspaper | 2 | 18 | 1.45 of 7 | 1.2 s |
+| Proof, newspaper and Lantern Night | 5 | 15 | 1.8 of 7 | 1.2 s |
+| Proof, then speaks on Lantern Night | 8 | 12 | 2.55 of 7 | 1.2 s |
+
+So the ending depends on what you do, and it is not easy. These are simple programs, not people; they say nothing about whether the game is fun.
+
+**The public source.** GitHub also runs the 179 rule tests on the public copy of the source and checks that it builds the live game: 179 of 179 pass, 276 of 276 files match (the "Test" workflow).
+
 **What the tests cover.** The same seed and inputs give the same game; nobody learns what they could not see or hear; descriptions stop fitting when you change clothes; every door can be reached; ten minutes of traffic without a jam, a red light crossed or two cars in one place; every vehicle's handling; crashes, rollovers and falls; the hills; every room; every sentence recorded; old saves.
 
 **Not tested:**

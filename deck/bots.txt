@@ -1,6 +1,0 @@
-idle       {"exiled":60} clues 0.00 jurors 0.00/7 money 60.00 jobs 0.00 arrests 0.00 longest stuck 0.0s  0.8s/game
-worker     {"exiled":60} clues 0.02 jurors 0.00/7 money 545.02 jobs 11.55 arrests 0.00 longest stuck 0.1s  1.5s/game
-detective  {"exiled":51,"justice":9} clues 2.25 jurors 1.12/7 money 46.60 jobs 1.92 arrests 0.03 longest stuck 0.1s  1.7s/game
-press      {"justice":25,"exiled":35} clues 2.40 jurors 2.77/7 money 44.98 jobs 1.85 arrests 0.03 longest stuck 0.1s  1.5s/game
-speaker    {"exiled":26,"justice":34} clues 2.18 jurors 3.43/7 money 54.48 jobs 2.07 arrests 0.03 longest stuck 0.1s  1.0s/game
-both       {"justice":27,"exiled":33} clues 2.23 jurors 2.88/7 money 48.35 jobs 1.88 arrests 0.03 longest stuck 0.1s  1.0s/game
