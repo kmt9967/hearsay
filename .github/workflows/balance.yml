@@ -1,0 +1,22 @@
+# Whole games played by scripted players, started by hand. Each job is one kind of player.
+name: Balance
+on:
+  workflow_dispatch:
+    inputs: { games: { description: Games for each kind of player, default: "20" } }
+  push:
+    branches: [source-2.2.0]
+    paths: [.github/workflows/balance.yml]
+permissions: { contents: read }
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { player: [idle, worker, detective, press, speaker, both] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node tools/bots.mjs ${{ inputs.games || 20 }} ${{ matrix.player }}

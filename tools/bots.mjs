@@ -264,8 +264,9 @@ export class Bot {
   }
 }
 if (process.argv[1]?.endsWith('bots.mjs')) {
-  const n = +(process.argv[2] ?? 10);
-  for (const style of ['idle', 'worker', 'detective', 'press', 'speaker', 'both']) {
+  const n = +(process.argv[2] ?? 10),
+    one = process.argv[3]; // games for each kind of player, and the one kind to play if not all six
+  for (const style of one ? [one] : ['idle', 'worker', 'detective', 'press', 'speaker', 'both']) {
     const t0 = performance.now(),
       runs = [];
     for (let seed = 1; seed <= n; seed++) runs.push(new Bot(seed * 7919, style).play());
