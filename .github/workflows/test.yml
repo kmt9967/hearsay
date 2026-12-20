@@ -1,0 +1,29 @@
+# Tests the source, and checks that the game in site/ was really built from it.
+name: Test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: node --test --test-shard=${{ matrix.part }}/4 test/*.test.mjs
+  same:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: node tools/site.mjs packed
+      - run: node tools/same.mjs packed site

@@ -1,8 +1,7 @@
 node_modules/
 dist/
-*.log
+packed/
 shots/
-.claude/
-status/
-video/
-deck/page.html
+.cache/
+*.log
+__pycache__/

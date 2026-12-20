@@ -1,188 +1,348 @@
-// Everything that stands still: streets, houses, quay, lamps, sky and sea. Built from code, no model files.
+// The town on the stage: blocks that swap between full and simple, sky, sea, lamps, and the light of every hour and weather.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BUILDINGS, DEPTH, DOORS, NODES, NX, NZ, PLACES, SHORE, WIDTH, blockRect } from '../core/city.js';
+import { NX, NZ, PITCH, SHORE, WIDTH } from '../core/city.js';
 import { STEP_AT } from '../core/night.js';
 import { Rng } from '../core/rng.js';
-import { Builder, color } from './builder.js';
-import { dress, life, rainfall, signs, tree } from './dressing.js';
-import { facade, radial, seaMaterial, shared, skyMaterial } from './materials.js';
+import { labelMaterial, letter } from './lettering.js';
+import { life, rainfall, signs } from './dressing.js';
+import { grounded, paneMaterial, radial, seaMaterial, shared, skyMaterial, surfaceMaterial } from './materials.js';
+import { Mesh, Panes } from './mesh.js';
+import { LAMPS, PARTY, cell, harbour, land, landmarks } from './town.js';
+import { country, northWall } from './country.js';
+import { fishingBoat } from './props.js';
+import { plantSprigs, plantTrees, plantWoods, sprigMaterial } from './trees.js';
 
-const WALLS = {
-  hill: ['#c9b8a0', '#b7a9b4', '#a9b5a8'], terraces: ['#b5745a', '#a8685f', '#c18d62', '#8f6a6e'],
-  market: ['#c99a5b', '#b98068', '#7f9a92', '#c4a77d'], works: ['#8a8078', '#7b7f86', '#94796a'], docks: ['#6d8189', '#8b7466', '#7a8c7c'],
-};
-const PAVE = { hill: '#8d8f86', terraces: '#8b8580', market: '#978c7c', works: '#7b7c80', docks: '#80858a' };
-const ROWS = ['hill', 'hill', 'terraces', 'market', 'works', 'docks'];
-const ROOFS = ['#4b4550', '#5a4246', '#3f4a55', '#6a4a42'];
-export const SIGN = {
-  council: '#d8c27a', cafe: '#e0704c', bar: '#4fb3a5', market: '#e0b04c', press: '#d8d2c4', tailor: '#b55a9a', garage: '#4c8ec2',
-  warden: '#3c6fb0', clinic: '#e8e4da', customs: '#3c6fb0', works: '#c9a23c', chapel: '#bcb4d8', home: '#8fb26a', manor: '#9c5a7c',
-};
-
-function streets(b) {
-  b.box(-2, -3, -2, WIDTH + 2, 0, SHORE, '#3a3f49');
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-    const r = blockRect(i, j);
-    b.box(r.x0 - 2.4, 0, r.z0 - 2.4, r.x1 + 2.4, 0.14, r.z1 + 2.4, PAVE[ROWS[j]]);
-  }
-  const open = (q) => (q - 6) % 44 > 8 && (q - 6) % 44 < 40;
-  for (let j = 0; j <= NZ; j++) for (let x = 2; x < WIDTH; x += 5) if (open(x)) b.box(x, 0, j * 44 + 5.9, x + 2.2, 0.02, j * 44 + 6.1, '#8f8c80');
-  for (let i = 0; i <= NX; i++) for (let z = 2; z < DEPTH; z += 5) if (open(z)) b.box(i * 44 + 5.9, 0, z, i * 44 + 6.1, 0.02, z + 2.2, '#8f8c80');
-  b.box(-2, 0, SHORE - 1.2, WIDTH + 2, 0.5, SHORE, '#a39a8a');
-}
-
-function houses(b, rng) {
-  BUILDINGS.forEach((h, k) => {
-    const col = color(rng.pick(WALLS[h.district])).offsetHSL(rng.range(-.012, .012), rng.range(-.05, .05), rng.range(-.04, .04)), roof = rng.pick(ROOFS);
-    b.box(h.x0, 0, h.z0, h.x1, h.h, h.z1, col, { wall: h.place || h.district === 'market' ? 2 : 1, seed: k * 5 + 1, top: roof });
-    b.box(h.x0 - .25, h.h - .5, h.z0 - .25, h.x1 + .25, h.h, h.z1 + .25, col.clone().multiplyScalar(.78), { top: roof });
-    if (h.district !== 'works' && rng.chance(.72)) b.gable(h.x0, h.z0, h.x1, h.z1, h.h, rng.range(2, 3.6), roof);
-    else for (let n = 0; n < 2; n++) {
-      const x = rng.range(h.x0 + 1, h.x1 - 3), z = rng.range(h.z0 + 1, h.z1 - 3);
-      b.box(x, h.h, z, x + 1.8, h.h + rng.range(.8, 2), z + 1.8, '#5c5d66');
-    }
-    const cx = rng.range(h.x0 + 1, h.x1 - 2), cz = rng.range(h.z0 + 1, h.z1 - 2);
-    b.box(cx, h.h, cz, cx + .9, h.h + 4.2, cz + .9, '#6b4a44');
-    if (!h.place) return;
-    // A striped awning, a sign board and a dark door mark the places that matter.
-    const s = PLACES[h.place].door === 's', z = s ? h.z1 : h.z0, o = s ? 1 : -1, m = (h.x0 + h.x1) / 2, c = SIGN[h.place] ?? '#cccccc';
-    const front = (x0, y0, x1, y1, out, paint) => b.box(x0, y0, Math.min(z, z + o * out), x1, y1, Math.max(z, z + o * out), paint);
-    front(m - .9, 0, m + .9, 2.5, .12, '#2e2a2e');
-    for (let n = 0; n < 8; n++) front(m - 6 + n * 1.5, 2.95, m - 4.5 + n * 1.5, 3.1, 1.5, n % 2 ? '#e9e2d0' : c);
-    front(m - 3.4, 3.35, m + 3.4, 4.3, .25, c);
-  });
-  // A dome-like council tower and the chapel spire give the skyline something to steer by.
-  for (const [id, w, h, c] of [['council', 4, 24, '#c9bd9c'], ['chapel', 2.4, 21, '#b8b0a6']]) {
-    const d = DOORS[id], z = d.z - 9;
-    b.box(d.x - w, 0, z - w, d.x + w, h, z + w, c, { wall: 1, seed: 900 });
-    b.spire(d.x, z, w, h, w * 3, '#4f6f6a');
-  }
-}
-
-function market(b) {
-  const r = blockRect(...PLACES.market.at);
-  for (let n = 0; n < 9; n++) {
-    const x = r.x0 + 3 + (n % 3) * 10, z = r.z0 + 3 + Math.floor(n / 3) * 10, c = ['#d06a4a', '#4f9c8f', '#d9a441', '#8c5a94'][n % 4];
-    b.box(x, .14, z, x + 5, 1.1, z + 2, '#7c5f45'); b.box(x, 1.1, z, x + 5, 1.35, z + 1.9, ['#c8553d', '#d8b24a', '#7fa05a'][n % 3]);
-    for (const px of [0, 4.8]) for (const pz of [0, 2.3]) b.box(x + px, .14, z + pz, x + px + .15, 2.8, z + pz + .15, '#5b4636');
-    b.gable(x - .2, z - .4, x + 5.2, z + 2.9, 2.7, .9, c);
-  }
-}
-
-function garden(b, rng) {
-  const g = blockRect(...PLACES.lantern.at);
-  b.box(g.x0, .14, g.z0, g.x1, .2, g.z1, '#54704f');
-  b.box(g.x0 + 14, .2, g.z0, g.x0 + 18, .23, g.z1, '#a3977f'); b.box(g.x0, .2, g.z0 + 14, g.x1, .23, g.z0 + 18, '#a3977f');
-  for (let n = 0; n < 20; n++) {
-    const x = g.x0 + rng.range(2, 30), z = g.z0 + rng.range(2, 30), s = rng.range(.8, 1.25);
-    if (Math.abs(x - g.x0 - 16) < 4 || Math.abs(z - g.z0 - 16) < 4 || Math.hypot(x - g.x0 - 16, z - g.z0 - 16) < 10) continue;
-    const c = color(rng.pick(['#4d7350', '#5d8054', '#3f6650', '#b9803f']));
-    tree(b, x, z, s, c, rng);
-  }
-}
-
-/** The step people speak from, and eight poles with lanterns round it. The lanterns burn on Lantern Night. */
-const POLES = Array.from({ length: 8 }, (_, k) => { const a = (k + .5) * Math.PI / 4; return [STEP_AT.x + Math.sin(a) * 8.6, STEP_AT.z + Math.cos(a) * 8.6]; });
-function lanterns(scene) {
-  const b = new Builder(), c = STEP_AT; b.box(c.x - 1.5, .2, c.z - 1.2, c.x + 1.5, .34, c.z + 1.2, '#7c5f45'); b.box(c.x - 1.1, .34, c.z - .9, c.x + 1.1, .46, c.z + .9, '#8f7052');
-  for (const [x, z] of POLES) { b.box(x - .06, .2, z - .06, x + .06, 3.7, z + .06, '#5b4636'); b.box(x - .25, 3.7, z - .25, x + .25, 3.78, z + .25, '#2c3038'); }
-  const paper = new Builder(); POLES.forEach(([x, z], k) => { paper.box(x - .26, 3.02, z - .26, x + .26, 3.66, z + .26, ['#ffb45c', '#ff8f6b', '#ffe2a8', '#f7a6c0'][k % 4]); });
-  const m = new THREE.Mesh(paper.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), posts = new THREE.Mesh(b.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffb45c', transparent: true, opacity: .75, depthWrite: false, blending: THREE.AdditiveBlending, map: radial(), fog: false })); glow.position.set(c.x, .26, c.z);
-  scene.add(m, posts, glow); return (on) => { m.visible = glow.visible = on; };
-}
-
-function harbour(b, rng) {
-  const boat = (x, z, l, w, c, burnt = false) => {
-    const big = w > 3, y = big ? 1.5 : .9;                                       // the deck
-    b.hull(x, z, l, w, y + .1, c, burnt ? '#1c1817' : '#8a6a48', burnt ? '#3a302c' : '#e6dfcf');
-    if (big && burnt) {                                                          // what the fire left: ribs, half a wall, a bent funnel
-      for (let n = 0; n < 9; n++) for (const s of [-1, 1]) b.box(x + s * w * .62 - .12, y, z + l * (.16 + n * .06), x + s * w * .62 + .12, y + 1 + ((n * 7 + s) % 5) * .42, z + l * (.16 + n * .06) + .24, '#1d1816');
-      b.box(x - w * .6, y, z + l * .14, x + w * .6, y + 1.7, z + l * .16, '#2b2320'); b.box(x - .7, y, z + l * .34, x + .7, y + 2.1, z + l * .34 + 1.4, '#241d1b'); b.box(x - .1, y + 2.1, z + l * .34, x + 1.3, y + 3.2, z + l * .34 + 1.4, '#1d1816');
-    } else if (big) {
-      b.box(x - w * .66, y, z + l * .14, x + w * .66, y + 2.7, z + l * .6, '#e6dfcf', { wall: 1, seed: 33, top: '#b9ad96' }); b.box(x - w * .5, y + 2.7, z + l * .42, x + w * .5, y + 5, z + l * .58, '#efe6d2', { wall: 1, seed: 35, top: '#b5543c' });
-      b.box(x - .8, y + 2.7, z + l * .24, x + .8, y + 6.4, z + l * .24 + 1.6, '#b5543c'); b.box(x - .86, y + 5.6, z + l * .24 - .06, x + .86, y + 6.5, z + l * .24 + 1.66, '#1f2733');
-      for (const s of [-1, 1]) { b.box(x + s * w * .8 - .5, y + 1.5, z + l * .2, x + s * w * .8 + .5, y + 2.2, z + l * .33, '#d98a3d'); for (let n = 0; n < 8; n++) b.box(x + s * w * .5 - .04, y + 2.7, z + l * (.15 + n * .035), x + s * w * .5 + .04, y + 3.6, z + l * (.15 + n * .035) + .08, '#dfe3ea'); }
-      b.box(x - .08, y, z + l * .8, x + .08, y + 5, z + l * .8 + .16, '#5b4636');
-    } else if (w < 3 && rng.next() < .5) b.box(x - w * .5, y, z + l * .18, x + w * .5, y + 1.25, z + l * .42, '#e6dfcf', { top: '#7c4a38' });
-    if (!burnt && w < 3) { b.box(x - .07, 1.3, z + l * .7, x + .07, 7.4, z + l * .7 + .14, '#5b4636'); b.box(x - .05, 2.5, z + l * .15, x + .05, 2.6, z + l * .7, '#5b4636'); b.box(x - .12, 2.6, z + l * .18, x + .12, 2.95, z + l * .68, '#d8cfb8'); }
-  };
-  for (const id of ['wreck', 'ferry']) {
-    const r = blockRect(...PLACES[id].at), d = DOORS[id];
-    for (let n = 0; n < 9; n++) {
-      const x = rng.range(r.x0 + 2, r.x1 - 4), z = rng.range(r.z0 + 2, r.z0 + 18), s = rng.range(1, 2.2);
-      b.box(x, .14, z, x + s, .14 + s, z + s, rng.pick(['#8a6a48', '#5f7f86', '#9c5a44']));
-    }
-    b.box(d.x - 4, -.6, SHORE - 1, d.x + 4, .12, SHORE + 34, '#6b5a48');
-    for (let n = 0; n < 7; n++) for (const o of [-4, 3.6]) b.box(d.x + o, -3, SHORE + n * 5, d.x + o + .4, 1.1, SHORE + n * 5 + .4, '#4a3d33');
-  }
-  boat(DOORS.wreck.x + 9.5, SHORE + 5, 24, 4, '#2a2423', true); boat(DOORS.ferry.x - 10, SHORE + 5, 26, 4.4, '#33566b');
-  for (let n = 0; n < 7; n++) boat(90 + n * 19 + rng.range(-4, 4), SHORE + rng.range(4, 16), 7, 1.5, rng.pick(['#b5543c', '#3f7f86', '#d9b45a', '#e6dfcf']));
-  const x = WIDTH + 30, z = SHORE + 70;                                         // the lighthouse
-  b.box(x, -3, z, x + 22, 2, z + 22, '#4c4f52'); b.box(x + 7, 2, z + 7, x + 15, 30, z + 15, '#e6dfcf', { wall: 1, seed: 71 }); b.box(x + 6, 30, z + 6, x + 16, 34, z + 16, '#b5543c');
-  for (let n = 0; n < 26; n++) {                                                 // hills behind the town
-    const hx = -90 + n * 20 + rng.range(-6, 6), h = rng.range(8, 30);
-    b.box(hx, -4, -60 - h, hx + 26, h, -34, color('#46566a').clone().offsetHSL(0, 0, rng.range(-.02, .03)));
-  }
-}
-
-function lamps(scene) {
-  const spots = NODES.filter((_, k) => k % 2 === 0).map((n) => [n.x, n.z]), M = new THREE.Matrix4();
-  for (let x = 20; x < WIDTH; x += 22) spots.push([x, SHORE - 3]);
-  const post = mergeGeometries([new THREE.CylinderGeometry(.07, .11, 4.2, 6).translate(0, 2.1, 0), new THREE.CylinderGeometry(.3, .2, .6, 6).translate(0, 4.4, 0)]);
-  const lamp = new THREE.InstancedMesh(post, new THREE.MeshLambertMaterial({ color: '#2c3038' }), spots.length);
-  const glow = new THREE.MeshBasicMaterial({ color: '#ffb45c', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, map: radial(), fog: false });
-  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2), glow, spots.length);
-  const at = new THREE.Float32BufferAttribute(spots.flatMap(([x, z]) => [x, 4.45, z]), 3);
-  const halo = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', at), new THREE.PointsMaterial({ color: '#ffc27a', size: 3.4, map: radial(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-  spots.forEach(([x, z], k) => { lamp.setMatrixAt(k, M.makeTranslation(x, 0, z)); pool.setMatrixAt(k, M.makeTranslation(x, .17, z)); });
-  lamp.castShadow = true;
-  scene.add(lamp, pool, halo);
-  return (n) => { glow.opacity = n * .8; halo.material.opacity = n * .85; pool.visible = halo.visible = n > .02; };
-}
-
+const color = (c) => new THREE.Color(c);
 // Sky through the day: hour, top, horizon, sun colour, sun strength, ambient strength.
 const KEYS = [
-  [0, '#0d1630', '#2a3f68', '#9db4ea', .95, 1.15], [5, '#1b2a50', '#4a5478', '#9db4ea', .9, 1.1], [6.6, '#5b7fb0', '#f0a878', '#ffb27a', 1.7, .95],
-  [9, '#5f9cc9', '#cfe0dc', '#fff0d6', 2.5, 1.2], [15, '#5a96c6', '#d6e2d8', '#ffeccc', 2.5, 1.2], [18, '#50689e', '#f2a56c', '#ff9d5c', 2.1, 1],
-  [20, '#27346a', '#c46a6a', '#d98a8a', 1.1, 1.05], [21.5, '#111c3c', '#33466f', '#9db4ea', .95, 1.15], [24.01, '#0d1630', '#2a3f68', '#9db4ea', .95, 1.15],
+  [0, '#070d20', '#16233f', '#8fa6dc', 1.25, 1.45],
+  [4.8, '#0c1530', '#26324f', '#8fa6dc', 1, 1.35],
+  [6.2, '#4a6390', '#d8ab90', '#ffb884', 1.9, .68],
+  [8.5, '#3f74ad', '#b9cfdb', '#ffe6c4', 3.9, .95],
+  [12, '#3a70b0', '#bcd3e2', '#fff2de', 4.4, .88],
+  [16, '#3f72ad', '#c6d2d6', '#ffe9c8', 4.1, .85],
+  [18, '#4e6a9c', '#d8bea4', '#ffcb98', 3.6, 1.0],
+  [19.6, '#34416c', '#b48c80', '#ffb890', 2.3, 1.15],
+  [20.8, '#16223f', '#4a4a68', '#8fa6dc', .95, 1.4],
+  [22, '#080f24', '#1a2845', '#8fa6dc', 1.25, 1.45],
+  [24.01, '#070d20', '#16233f', '#8fa6dc', 1.25, 1.45],
 ].map(([h, a, c, s, i, m]) => ({ h, a: color(a), c: color(c), s: color(s), i, m }));
 
-export function buildWorld(scene) {
-  const b = new Builder(), rng = new Rng(99);
-  streets(b); houses(b, rng); market(b); garden(b, rng); harbour(b, rng); dress(b, new Rng(7));
-  const town = new THREE.Group(), walls = facade();
-  for (const g of b.pieces(66)) { const m = new THREE.Mesh(g, walls); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; town.add(m); }
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 700, 60, 46).rotateX(-Math.PI / 2).translate(WIDTH / 2, -1.1, SHORE + 349), seaMaterial());
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(480, 24, 12), skyMaterial());
-  const lampLight = lamps(scene), party = lanterns(scene), alive = life(scene, new Rng(8)), rain = rainfall(scene), wet = color('#8d949c'), hemi = new THREE.HemisphereLight('#fff', '#556', 1), sun = new THREE.DirectionalLight('#fff', 2);
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0012; sun.shadow.normalBias = .06;
-  Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 190 });
+function blocks(scene, q, walls, glass, leaf, ink) {
+  const list = [],
+    far = new THREE.Group(),
+    near = new THREE.Group();
+  scene.add(far, near);
+  const build = (i, j, simple) => {
+    const m = new Mesh(),
+      g = new Panes();
+    cell(m, g, i, j, simple);
+    const group = new THREE.Group(),
+      a = new THREE.Mesh(m.geometry(), walls);
+    a.castShadow = a.receiveShadow = true;
+    group.add(a);
+    if (g.n) {
+      const b = new THREE.Mesh(g.geometry(), glass);
+      b.receiveShadow = true;
+      group.add(b);
+    }
+    if (m.sprigs.length) group.add(plantSprigs(m.sprigs, leaf));
+    if (m.labels.length) group.add(letter(m.labels, ink));
+    group.traverse((o) => {
+      o.matrixAutoUpdate = false;
+    });
+    return group;
+  };
+  for (let j = 0; j <= NZ; j++)
+    for (let i = 0; i <= NX; i++) {
+      const b = {
+        x0: i * PITCH,
+        z0: j * PITCH,
+        x1: i * PITCH + PITCH,
+        z1: j * PITCH + PITCH,
+        far: build(i, j, true),
+        near: null,
+        i,
+        j,
+      };
+      far.add(b.far);
+      list.push(b);
+    }
+  return (eye, all) => {
+    // full detail is built the first time you come near, at most one block a frame
+    let made = all ? -99 : 0;
+    for (const b of list) {
+      const d = Math.hypot(Math.max(b.x0 - eye.x, 0, eye.x - b.x1), Math.max(b.z0 - eye.z, 0, eye.z - b.z1)),
+        want = d < (b.near?.visible ? q.near + 6 : q.near);
+      if (want && !b.near && made < 1) {
+        b.near = build(b.i, b.j, false);
+        near.add(b.near);
+        made++;
+      }
+      if (b.near) b.near.visible = want;
+      b.far.visible = !(want && b.near);
+    }
+  };
+}
+
+function lampGlow(scene) {
+  const M = new THREE.Matrix4(),
+    glassM = new THREE.MeshBasicMaterial({ color: '#2a2620' }),
+    glass = new THREE.InstancedMesh(new THREE.CylinderGeometry(.215, .13, .46, 6).translate(0, 3.99, 0), glassM, LAMPS.length);
+  LAMPS.forEach(([x, z], k) => glass.setMatrixAt(k, M.makeTranslation(x, z > SHORE - 8 ? 0 : .14, z)));
+  glass.computeBoundingSphere();
+  const at = new THREE.Float32BufferAttribute(
+      LAMPS.flatMap(([x, z]) => [x, 4.1, z]),
+      3,
+    ),
+    halo = new THREE.Points(
+      new THREE.BufferGeometry().setAttribute('position', at),
+      new THREE.PointsMaterial({
+        color: '#ffb468',
+        size: 3,
+        map: radial(),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        opacity: 0,
+      }),
+    );
+  scene.add(glass, halo);
+  const off = color('#3a3832'),
+    on = color('#ffd9a0').multiplyScalar(3.2);
+  return (n, haze) => {
+    glassM.color.lerpColors(off, on, n);
+    halo.material.opacity = n * (.3 + .5 * haze);
+    halo.material.size = 2.4 + haze * 3;
+    halo.visible = n > .02;
+  };
+}
+
+function lanterns(scene) {
+  const group = new THREE.Group(),
+    glow = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: '#ffb45c',
+        transparent: true,
+        opacity: .5,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        map: radial(),
+        fog: false,
+      }),
+    );
+  glow.position.set(STEP_AT.x, .27, STEP_AT.z);
+  group.add(glow);
+  PARTY.forEach(([x, z], k) => {
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(.27, 10, 8).scale(1, 1.25, 1),
+      new THREE.MeshBasicMaterial({
+        color: color(['#ffb45c', '#ff8f6b', '#ffe2a8', '#f7a6c0'][k % 4]).multiplyScalar(1.8),
+        fog: false,
+      }),
+    );
+    m.position.set(x, 3.32, z);
+    group.add(m);
+  });
+  scene.add(group);
+  return (on) => {
+    group.visible = on;
+  };
+}
+
+export function buildWorld(scene, gl, assets, q) {
+  shared.uBake.value = assets.bake;
+  const walls = surfaceMaterial(assets, q.rich),
+    glass = paneMaterial(q.rich),
+    detail = blocks(scene, q, walls, glass, sprigMaterial(assets, grounded), labelMaterial(grounded));
+  const add = (make, shadow) => {
+    const m = new Mesh(),
+      g = new Panes();
+    make(m, g);
+    const a = new THREE.Mesh(m.geometry(), walls);
+    a.castShadow = shadow;
+    a.receiveShadow = true;
+    scene.add(a);
+    if (g.n) scene.add(new THREE.Mesh(g.geometry(), glass));
+    return a;
+  };
+  add(harbour, true);
+  add(landmarks, true);
+  add(land, false);
+  add((m, g) => {
+    country(m, g, false);
+    northWall(m);
+  }, true);
+  // Two fishing boats out on the water, coming and going round the harbour mouth on long slow loops, rising on the swell.
+  const boats = ['#2f6268', '#8f3f30'].map((paint, k) => {
+    const m = new Mesh(),
+      g = new Panes();
+    fishingBoat(m, g, 0, -4.1, paint, new Rng(70 + k), (x0, y0, z0, x1, y1, z1) =>
+      g.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 1, 0, k),
+    );
+    const o = new THREE.Group(),
+      a = new THREE.Mesh(m.geometry(), walls);
+    a.castShadow = true;
+    o.add(a);
+    if (g.n) o.add(new THREE.Mesh(g.geometry(), glass));
+    scene.add(o);
+    return o;
+  });
+  const sail = (t) =>
+    boats.forEach((o, k) => {
+      const w = (k ? -1 : 1) * .011,
+        a = t * w + k * 2.4,
+        cx = WIDTH * (k ? .62 : .36),
+        cz = SHORE + 78 + k * 20,
+        rx = 70 + k * 18,
+        rz = 26 + k * 6,
+        x = cx + Math.cos(a) * rx,
+        z = cz + Math.sin(a) * rz,
+        dx = -Math.sin(a) * rx * w,
+        dz = Math.cos(a) * rz * w;
+      o.position.set(x, -.55 + Math.sin(t * .9 + k) * .12, z);
+      o.rotation.set(Math.sin(t * .7 + k) * .03, Math.atan2(dx, dz), Math.sin(t * .55 + k * 2) * .05);
+    });
+  plantWoods(scene, gl, plantTrees(scene, assets, q, grounded), q);
+  const sea = new THREE.Mesh(
+      new THREE.PlaneGeometry(1400, 900, 70, 50).rotateX(-Math.PI / 2).translate(WIDTH / 2, -1.1, SHORE + 330),
+      seaMaterial(assets.wave),
+    ),
+    sky = new THREE.Mesh(new THREE.SphereGeometry(850, 32, 16), skyMaterial());
+  sky.frustumCulled = false;
+  sky.renderOrder = 5;
+  const lamps = lampGlow(scene),
+    party = lanterns(scene),
+    alive = life(scene, new Rng(8)),
+    rain = rainfall(scene),
+    hemi = new THREE.HemisphereLight('#fff', '#556', 1),
+    sun = new THREE.DirectionalLight('#fff', 2),
+    R = q.reach;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(q.shadow || 16, q.shadow || 16);
+  sun.shadow.bias = -.00012;
+  sun.shadow.normalBias = .06;
+  sun.shadow.radius = 1.3;
+  /* any more and shadows come away from the feet that cast them */ Object.assign(sun.shadow.camera, {
+    left: -R,
+    right: R,
+    top: R,
+    bottom: -R,
+    near: 1,
+    far: 260,
+  });
   scene.fog = new THREE.Fog('#8aa', 70, 330);
-  scene.add(town, sea, sky, hemi, sun, sun.target); signs(scene);
-  const top = new THREE.Color(), low = new THREE.Color(), white = color('#ffffff');
+  scene.add(sea, sky, hemi, sun, sun.target);
+  signs(scene, grounded);
+  // The sky is photographed into a small cube now and then, so glass, paint and puddles have something to reflect.
+  const probe = new THREE.Scene(),
+    dome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), sky.material.clone()),
+    floor = new THREE.Mesh(
+      new THREE.CircleGeometry(49, 24).rotateX(-Math.PI / 2).translate(0, -6, 0),
+      new THREE.MeshBasicMaterial(),
+    );
+  dome.material.toneMapped = floor.material.toneMapped = false;
+  probe.add(dome, floor);
+  const pm = q.rich ? new THREE.PMREMGenerator(gl) : null;
+  let shot = null,
+    when = -1;
+  const top = color(0),
+    low = color(0),
+    dir = new THREE.Vector3(),
+    white = color('#ffffff'),
+    grey = color(0),
+    warm = color('#ffc890');
 
   return {
     sun,
+    sea,
+    sky,
+    detail,
+    walls,
     update(hour, t, focus, eye, sky0, festive) {
       party(festive);
-      let k = 0; while (KEYS[k + 1].h <= hour) k++;
-      const A = KEYS[k], B = KEYS[k + 1], f = (hour - A.h) / (B.h - A.h), mix = (n) => A[n] + (B[n] - A[n]) * f;
-      top.lerpColors(A.a, B.a, f); low.lerpColors(A.c, B.c, f);
-      const w = sky0 ?? { rain: 0, fog: 0 }, dull = Math.min(1, w.rain * .6 + w.fog * .8), lum = (low.r + low.g + low.b) / 3;
-      const grey = wet.clone().multiplyScalar(Math.min(1.1, lum * 1.5 + .04)); top.lerp(grey, dull); low.lerp(grey, dull);
-      scene.fog.near = 70 - 64 * w.fog - 36 * w.rain; scene.fog.far = 330 - 262 * w.fog - 120 * w.rain;
-      sky.material.uniforms.uTop.value.copy(top); sky.material.uniforms.uLow.value.copy(low); scene.fog.color.copy(low);
-      sea.material.uniforms.uSky.value.copy(low); sea.material.uniforms.uDeep.value.copy(top).multiplyScalar(.42);
-      sun.color.lerpColors(A.s, B.s, f); sun.intensity = mix('i') * (1 - .78 * dull);
-      hemi.color.copy(top).lerp(low, .4).lerp(white, .45); hemi.groundColor.copy(low).multiplyScalar(.5); hemi.intensity = mix('m') * 1.5;
-      const n = hour < 5 || hour > 20.5 ? 1 : hour < 7 ? 1 - (hour - 5) / 2 : hour > 17.8 ? (hour - 17.8) / 2.7 : 0;
-      shared.uNight.value = n; shared.uTime.value = t; lampLight(n); alive(t, low, n); if (eye) rain(t, eye, w.rain, low);
-      const day = hour > 5.5 && hour < 20.5, q = day ? (hour - 5.5) / 15 : ((hour + 3.5) % 24) / 9, a = Math.PI * (.1 + .8 * q);
-      const sx = Math.round(focus.x / 2) * 2, sz = Math.round(focus.z / 2) * 2;
-      sun.target.position.set(sx, 0, sz); sun.position.set(sx + Math.cos(a) * 75, 32 + Math.sin(a) * 55, sz + 42);
-      sky.position.set(focus.x, 0, focus.z);
+      let k = 0;
+      while (KEYS[k + 1].h <= hour) k++;
+      const A = KEYS[k],
+        B = KEYS[k + 1],
+        f = (hour - A.h) / (B.h - A.h),
+        mix = (n) => A[n] + (B[n] - A[n]) * f;
+      top.lerpColors(A.a, B.a, f);
+      low.lerpColors(A.c, B.c, f);
+      const w = sky0 ?? { rain: 0, fog: 0 },
+        dull = Math.min(1, w.rain * .85 + w.fog * .85),
+        lum = low.r * .3 + low.g * .5 + low.b * .2;
+      top.lerp(grey.set('#9aa6b2').multiplyScalar(lum * .95 + .004), dull);
+      low.lerp(grey.set('#c2c8cc').multiplyScalar(lum * 1.15 + .006), dull);
+      const n = hour < 5 || hour > 20.6 ? 1 : hour < 7 ? 1 - (hour - 5) / 2 : hour > 18 ? (hour - 18) / 2.6 : dull * .25;
+      // Fog takes the colour of the horizon, and at night a little of the lamps.
+      scene.fog.color.copy(low).lerp(warm, n * .05 * (1 + w.fog));
+      scene.fog.near = 70 - 68 * w.fog - 56 * w.rain;
+      scene.fog.far = 980 - 905 * w.fog - 690 * w.rain;
+      const day = hour > 5.5 && hour < 20.3,
+        p = day ? (hour - 5.5) / 14.8 : ((hour + 3.7) % 24) / 9.2,
+        a = Math.PI * (.06 + .88 * p);
+      dir.set(Math.cos(a), Math.max(.1, Math.sin(a) * (day ? .95 : .7)), .55).normalize();
+      top.lerp(scene.fog.color, w.fog * .85);
+      sun.color.lerpColors(A.s, B.s, f);
+      sun.intensity = mix('i') * (1 - .86 * dull);
+      hemi.color
+        .copy(top)
+        .lerp(low, .5)
+        .lerp(grey.set('#ffffff').multiplyScalar(Math.max(.1, lum * 1.5)), .4);
+      hemi.groundColor.copy(low).lerp(warm, .18).multiplyScalar(.62);
+      hemi.intensity = mix('m') * (q.rich ? 2.5 : 3) * (1 + .5 * dull);
+      const su = sky.material.uniforms;
+      su.uTop.value.copy(top);
+      su.uLow.value.copy(scene.fog.color);
+      su.uSun.value.copy(dir);
+      su.uSunTint.value.copy(sun.color).multiplyScalar((day ? .8 : .12) * (1 - dull * .96));
+      su.uCover.value = .46 + dull * .5;
+      const se = sea.material.uniforms;
+      se.uSky.value.copy(scene.fog.color);
+      se.uTop.value.copy(top);
+      se.uDeep.value
+        .set('#1f4a52')
+        .multiplyScalar(lum * .5 + .006)
+        .lerp(top, .12);
+      se.uSun.value.copy(dir);
+      se.uSunTint.value.copy(su.uSunTint.value);
+      se.uFog.value.set(scene.fog.near, scene.fog.far);
+      this.wet = w.rain;
+      shared.uNight.value = n;
+      shared.uTime.value = t % 3600;
+      shared.uWet.value += (w.rain - shared.uWet.value) * .02;
+      if (Math.abs(w.rain - shared.uWet.value) > .5 && this.jump) shared.uWet.value = w.rain;
+      shared.uRain.value = w.rain;
+      shared.uGlow.value.copy(low).lerp(top, .3).multiplyScalar(1.1);
+      lamps(n, Math.max(w.fog, w.rain * .5));
+      alive(t, low, n);
+      sail(t);
+      if (eye) rain(t, eye, this.indoors ? 0 : w.rain, low); /* no rain falls in a room */
+      const g = (R / (q.shadow || 1024)) * 4,
+        sx = Math.round(focus.x / g) * g,
+        sz = Math.round(focus.z / g) * g;
+      sun.target.position.set(sx, 0, sz);
+      sun.position.set(sx, 0, sz).addScaledVector(dir, 130);
+      sky.position.set(eye?.x ?? focus.x, 0, eye?.z ?? focus.z);
+      if (pm && Math.abs(hour - when) + Math.abs((this.was ?? 0) - dull) * 2 > .16) {
+        when = hour;
+        this.was = dull;
+        for (const u of ['uTop', 'uLow', 'uSun', 'uSunTint', 'uCover']) {
+          const v = su[u].value;
+          if (v.copy) dome.material.uniforms[u].value.copy(v);
+          else dome.material.uniforms[u].value = v;
+        }
+        dome.material.uniforms.uNight.value = n;
+        dome.material.uniforms.uSunTint.value.multiplyScalar(.4);
+        floor.material.color.copy(low).multiplyScalar(.22);
+        const old = shot;
+        shot = pm.fromScene(probe, .03, .5, 100);
+        scene.environment = shot.texture;
+        old?.dispose();
+      }
+      scene.environmentIntensity = .62 * (1 - n * .35);
     },
   };
 }

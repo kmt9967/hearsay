@@ -1,38 +1,53 @@
 {
- "date": "2026-12-16T12:33:03.944Z",
+ "date": "2026-12-19T17:01:21.374Z",
  "cpu": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
  "memoryGB": 7.9,
  "viewport": "1920x1080",
  "perf": {
   "walk": {
-   "frames": 481,
-   "median": 16.7,
-   "p95": 16.8,
-   "p99": 16.9,
-   "calls": 25,
-   "triangles": 60173,
-   "scale": 1,
-   "pixelRatio": 1.0000000298023224
+   "held": true,
+   "frames": 230,
+   "average": 28.7,
+   "median": 33.4,
+   "p95": 50,
+   "p99": 50.4,
+   "calls": 438,
+   "triangles": 1441984,
+   "scale": 0.75,
+   "pixelRatio": 0.6375,
+   "quality": "medium",
+   "width": 1224,
+   "height": 688
   },
   "drive": {
-   "frames": 361,
-   "median": 16.7,
-   "p95": 16.8,
-   "p99": 16.9,
-   "calls": 38,
-   "triangles": 148443,
-   "scale": 1,
-   "pixelRatio": 1.0000000298023224
+   "held": true,
+   "frames": 161,
+   "average": 26.5,
+   "median": 33.4,
+   "p95": 50.4,
+   "p99": 50.6,
+   "calls": 341,
+   "triangles": 1138470,
+   "scale": 0.75,
+   "pixelRatio": 0.6375,
+   "quality": "medium",
+   "width": 1224,
+   "height": 688
   },
   "night": {
-   "frames": 297,
-   "median": 16.7,
-   "p95": 16.9,
-   "p99": 33.3,
-   "calls": 36,
-   "triangles": 121064,
-   "scale": 1,
-   "pixelRatio": 1.0000000298023224
+   "held": true,
+   "frames": 139,
+   "average": 27.7,
+   "median": 33.4,
+   "p95": 50.1,
+   "p99": 50.6,
+   "calls": 520,
+   "triangles": 1607195,
+   "scale": 0.75,
+   "pixelRatio": 0.6375,
+   "quality": "medium",
+   "width": 1224,
+   "height": 688
   }
  },
  "results": [
@@ -49,8 +64,28 @@
    "ok": true
   },
   {
+   "name": "a lamp post, a bench and a wall stop you; Space jumps; F9 shows the outlines",
+   "ok": true,
+   "note": "lamp 0.60 m, bench 1.31 m, jumped 0.61 m"
+  },
+  {
+   "name": "jumps out of the moving van: a limp tumble, back on your feet, and the van rolls on",
+   "ok": true,
+   "note": "van rolled 57 m, health 76; while down, feet at least 0.07 m above the street; standing hips 0.90 m before, 0.90 m after, feet 0.10 m"
+  },
+  {
+   "name": "walking into somebody bumps them, and they say so",
+   "ok": true,
+   "note": "bump; 0.81 m apart"
+  },
+  {
    "name": "finds and talks to Odile",
    "ok": true
+  },
+  {
+   "name": "they answer aloud, you speak first, and mouths move",
+   "ok": true,
+   "note": "gap 0.12 s, 8 mouth shapes, sound ready after 21, 22, 7, 50, 28, 31, 1, 10 ms"
   },
   {
    "name": "opens every notebook page",
@@ -64,17 +99,22 @@
   {
    "name": "frame times on foot",
    "ok": true,
-   "note": "{\"frames\":481,\"median\":16.7,\"p95\":16.8,\"p99\":16.9,\"calls\":25,\"triangles\":60173,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+   "note": "{\"held\":true,\"frames\":230,\"average\":28.7,\"median\":33.4,\"p95\":50,\"p99\":50.4,\"calls\":438,\"triangles\":1441984,\"scale\":0.75,\"pixelRatio\":0.6375,\"quality\":\"medium\",\"width\":1224,\"height\":688}"
   },
   {
    "name": "drives the van",
    "ok": true,
-   "note": "{\"frames\":361,\"median\":16.7,\"p95\":16.8,\"p99\":16.9,\"calls\":38,\"triangles\":148443,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+   "note": "{\"held\":true,\"frames\":161,\"average\":26.5,\"median\":33.4,\"p95\":50.4,\"p99\":50.6,\"calls\":341,\"triangles\":1138470,\"scale\":0.75,\"pixelRatio\":0.6375,\"quality\":\"medium\",\"width\":1224,\"height\":688}; drawn speed changes 0.14 m/s a picture over 84 pictures"
+  },
+  {
+   "name": "rides a town bicycle: astride, leaning into the turn, pedalling",
+   "ok": true,
+   "note": "4.5 m/s, lean 24 degrees"
   },
   {
    "name": "evening and night look right",
    "ok": true,
-   "note": "{\"frames\":297,\"median\":16.7,\"p95\":16.9,\"p99\":33.3,\"calls\":36,\"triangles\":121064,\"scale\":1,\"pixelRatio\":1.0000000298023224}"
+   "note": "{\"held\":true,\"frames\":139,\"average\":27.7,\"median\":33.4,\"p95\":50.1,\"p99\":50.6,\"calls\":520,\"triangles\":1607195,\"scale\":0.75,\"pixelRatio\":0.6375,\"quality\":\"medium\",\"width\":1224,\"height\":688}"
   },
   {
    "name": "the harbour by day",
@@ -99,7 +139,17 @@
   {
    "name": "options: new key, big text, contrast, colours and slow town",
    "ok": true,
-   "note": "town speed 0.51"
+   "note": "town speed 0.49"
+  },
+  {
+   "name": "a woman knocked down by a car falls limp and gets up standing on the street, not sunk into it",
+   "ok": true,
+   "note": "while down, feet at least 0.07 m above the street; hips 0.92 m before, 0.91 m after; feet 0.10 m"
+  },
+  {
+   "name": "walks into the SHOP, tries on and buys a coat, and has a haircut in the chair",
+   "ok": true,
+   "note": "coat mustard, 15 crowns; hair buzz, blond"
   },
   {
    "name": "reaches the hearing",

@@ -1,0 +1,1 @@
+{"name":"hearsay-rapier-poc","private":true,"type":"module","description":"Isolated proof of concept: Rapier physics for Hearsay's cars and people. Not part of the game build.","dependencies":{"@dimforge/rapier3d-compat":"^0.14.0"}}

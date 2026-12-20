@@ -6,15 +6,13 @@ The ferry Marigold burned, and you were the last one seen on the quay. At noon o
 
 Nobody in Saltmarrow knows anything they have not seen or been told. Take a car with no one watching and it never happened. Take it in front of the fishmonger and half the market will know by noon, with the colour of your coat wrong. Wardens chase the description they were given, so a change of coat can end a chase, and a juror can be won over by a story that reached them through three other people.
 
-![Hearsay at night](docs/images/night.png)
+![Two townspeople passing a story on in the market](docs/images/street.jpg)
 
 **[Play it in your browser](https://kmt9967.github.io/hearsay/)** · **[Watch the video, 2 minutes](https://youtu.be/2TlQYor8WTk)** · [Presentation (PDF)](deck/Hearsay.pdf) · [Releases](https://github.com/kmt9967/hearsay/releases)
 
-> **The game at the link is version 2.2.0.** Its finished build is in [`site/`](site), with the licence of everything in it in [`site/credits.txt`](site/credits.txt). The source in this repository is version 1.0.1, the first public release, and the pictures, measurements and technical notes below describe that version.
-
 ## Play
 
-You need a computer with a keyboard and mouse or a gamepad, or a phone held sideways (touch controls, tested only on an emulated phone so far), and a browser with WebGL 2 (current Chrome, Edge or Firefox). A full game takes about 25 minutes, and every game has a different culprit.
+You need a computer with a keyboard and mouse or a gamepad, and a browser with WebGL 2 (current Chrome, Edge or Firefox). A full game takes about 25 minutes, and every game has a different culprit.
 
 | Key | What it does |
 |---|---|
@@ -25,13 +23,14 @@ You need a computer with a keyboard and mouse or a gamepad, or a phone held side
 | Space | Handbrake |
 | Tab, M | Notebook, map |
 | T | Walk to the marker by yourself |
+| V | Camera near or far |
 | Esc | Pause |
 
-Every key can be changed. Other options: text size, high contrast, orange and blue instead of red and green, how long messages stay, a slower town (down to half speed), slow work without holding a key, a calm camera, look speed, inverted look, always run, sound, music and picture quality.
+Every key can be changed. Other options: text size, high contrast, orange and blue instead of red and green, how long messages stay, a slower town (down to half speed), slow work without holding a key, a calm camera, look speed, inverted look, always run, and picture quality. Dialogue, music, effects and the town have their own volumes; subtitles and your own character's voice can be switched off.
 
 On the second evening the town gathers for Lantern Night, and you may take the step and speak to all of them at once:
 
-![Speaking on Lantern Night](docs/images/lantern-night.png)
+![Speaking on Lantern Night](docs/images/lantern-night.jpg)
 
 ## Run it yourself
 
@@ -56,11 +55,10 @@ npm run browser    # plays the built game in real Chrome and measures frame time
 |---|---|
 | Claude Opus 5.5 in Claude Code | Design, code, writing, tests and documentation |
 | three.js | 3D rendering library |
+| Microsoft Rocketbox, Poly Haven, three Sketchfab cars | People and their movements, photographs of surfaces, cars (free licences, listed in [docs/ASSETS.md](docs/ASSETS.md)) |
 | esbuild, playwright-core | Bundling and browser testing |
 
-In version 1.0.1 no image, model, voice or music generator was used: the town, people, portraits, sounds and music are all made by the code in this repository.
-
-Version 2.2.0 adds work by others. The voices are computer generated with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M). The people and their movements come from the Microsoft Rocketbox Avatar Library, the vehicles from Sketchfab authors under CC BY 4.0, and the surface photographs from Poly Haven. Every one is named in [`site/credits.txt`](site/credits.txt).
+The voices were recorded with Kokoro-82M, an open voice generator (Apache-2.0), run on our own laptop; see [docs/audio/VOICES.md](docs/audio/VOICES.md). No image, model or music generator was used. The town, sounds and music are made by the code in this repository. The people, cars and surface photographs are freely licensed work by others, changed to fit.
 
 ## How it is built
 
@@ -68,14 +66,16 @@ Version 2.2.0 adds work by others. The voices are computer generated with [Kokor
 
 ## Measured results
 
-On an Intel i5-8350U laptop with Intel UHD 620 graphics and 8 GB of memory, in Chrome at 1920x1080 on high, version 0.9.0: 16.7 ms median frame time (60 FPS) walking, driving and at night, at full resolution. When the laptop is busy the game lowers its own picture resolution, down to 55%, to stay smooth. This laptop also freezes any full-screen 3D page now and then, even an almost empty one, so longer pauses were seen in some runs. [docs/TESTING.md](docs/TESTING.md) has the numbers and how they were measured.
+On an Intel i5-8350U laptop with Intel UHD 620 graphics and 8 GB of memory, in Chrome at 1600x900: 60 frames a second on Low (drawn at 1120x630), 43 to 51 on Medium (1224x688) and 27 to 32 on High (1600x900). The graphics chip is the limit. [docs/TESTING.md](docs/TESTING.md) has every setting and how it was measured.
 
 ## Limits
 
 - No human playtest has been recorded yet. Balance comes from scripted players only.
-- Version 2.2.0 has not been tried on a real phone.
-- English only. Voices are computer generated.
+- On laptop graphics like the Intel UHD 620, High and Ultra run at about 24 to 32 frames a second. Medium is suggested there.
+- The first visit loads up to about 20 MB of models and pictures.
+- No touch controls, so it does not play on phones.
+- English only. Everybody speaks aloud, but the voices are computer generated, not actors.
 
 ## Licence
 
-Code is [MIT](LICENSE). The people, vehicles, photographs and voices in `site/` have their own licences, listed in [`site/credits.txt`](site/credits.txt). Fonts are Bricolage Grotesque and Atkinson Hyperlegible, both under the SIL Open Font License. See [docs/ASSETS.md](docs/ASSETS.md).
+Code is [MIT](LICENSE). Fonts are Bricolage Grotesque and Atkinson Hyperlegible, both under the SIL Open Font License. People are MIT (Microsoft), cars are CC BY 4.0 and surfaces are CC0. See [docs/ASSETS.md](docs/ASSETS.md).

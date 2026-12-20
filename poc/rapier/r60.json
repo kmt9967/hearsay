@@ -1,0 +1,83 @@
+{
+ "hz": 60,
+ "steady": {
+  "speed": 22.61,
+  "pitchChangePerStepDeg": 0,
+  "rollChangePerStepDeg": 0,
+  "wheelsOnGround": 4,
+  "msPerStep": 0.227
+ },
+ "ramp": {
+  "highestMetres": 6.31,
+  "rolledBackMetres": -27.42,
+  "upright": -1
+ },
+ "bumps": {
+  "distance": 45.3,
+  "maxTiltDeg": 15.6,
+  "upright": true
+ },
+ "rollover": {
+  "from": 30.2,
+  "leastUp": 1,
+  "rolled": false
+ },
+ "carIntoCar": {
+  "parkedCarSpeed": 10.1,
+  "parkedCarSpinRadS": 0.42,
+  "deepestOverlapMetres": 0.271
+ },
+ "struck": [
+  {
+   "v": 15,
+   "ccd": true,
+   "walkerThrownMetres": 11.7,
+   "missed": false
+  },
+  {
+   "v": 15,
+   "ccd": false,
+   "walkerThrownMetres": 11.7,
+   "missed": false
+  },
+  {
+   "v": 30,
+   "ccd": true,
+   "walkerThrownMetres": 39.9,
+   "missed": false
+  },
+  {
+   "v": 30,
+   "ccd": false,
+   "walkerThrownMetres": 39.9,
+   "missed": false
+  },
+  {
+   "v": 45,
+   "ccd": true,
+   "walkerThrownMetres": 67.8,
+   "missed": false
+  },
+  {
+   "v": 45,
+   "ccd": false,
+   "walkerThrownMetres": 68.2,
+   "missed": false
+  }
+ ],
+ "jumpOut": {
+  "slidMetres": 15.6,
+  "lowestPointBelowGroundMetres": 0.111,
+  "cameToRestAfterSeconds": null,
+  "brokeApart": false
+ },
+ "town": {
+  "msPerStep": 3.87,
+  "msPerSecondOfPlay": 232.2
+ },
+ "sameTwice": true,
+ "download": {
+  "megabytes": 2.06,
+  "gzippedMegabytes": 0.76
+ }
+}

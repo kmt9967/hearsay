@@ -1,5 +1,80 @@
 # Testing
 
+Everything on this page was done by software unless it says otherwise. The test laptop is an Intel Core i5-8350U with Intel UHD 620 graphics and 8 GB of memory, Windows 11, Chrome.
+
+## Version 2.2.0, published 19 December 2026
+
+| Check | Result | How to repeat it |
+|---|---|---|
+| Rules of the game, played without a screen | 179 of 179 tests pass | `npm test` (20 to 40 minutes) |
+| The published address, in desktop Chrome with real key presses | 24 of 24 checks pass, no errors in the console | `SITE=https://kmt9967.github.io/hearsay/ REST=20 node test/browser.mjs` |
+| The published address, on an emulated phone held sideways, played with touches | 15 of 15 checks pass, no page errors | the same with `test/mobile.mjs` |
+| Saved games from version 1.0.1 | 236 of 236 carry on: 170 at the wheel, 66 on foot | two of them are kept in `test/saves` |
+| The published files | All 276 match the build by checksum | `node tools/same.mjs packed site` |
+
+**Speed on the test laptop**, from the published address at 1920x1080 on Medium (drawn at 1224x688), held to 30 pictures a second because the laptop slows itself down when hot: 28.7 on foot, 26.5 driving, 27.7 at night, on average. The usual frame took 33.4 ms. The first visit took 16 to 23 seconds to load here and fetched about 26 MB.
+
+**What the tests cover.** The same seed and inputs give the same game; nobody learns what they could not see or hear; descriptions stop fitting when you change clothes; every door can be reached; ten minutes of traffic without a jam, a red light crossed or two cars in one place; every vehicle's handling; crashes, rollovers and falls; the hills; every room; every sentence recorded; old saves.
+
+**Not tested:**
+- No real phone, only an emulated one.
+- Firefox, Safari, macOS, Linux and gamepads.
+- No structured playtest with outside players. One member of the team played development builds and reported faults, which were fixed.
+- Nobody has judged by ear whether the voices sound natural. Software checked that they are clear and can be told apart.
+
+---
+
+# Earlier versions
+
+Kept for the record. These numbers describe older builds, not the published one.
+
+## Version 2.1.0, everybody speaks (18 December 2026, never released on its own)
+
+Same laptop as below. Simulation tests: 35 of 35 pass. Browser playthrough: 18 of 18 pass, on the final build. It also checks that people answer aloud, that you speak first and that mouths move: answers began 0.11 s after your own line ended, and sounds were ready 1 to 71 ms after they were asked for.
+
+| Picture, at 1600x900 | Drawn at | Average, walking / market / driving | 95th percentile | Ready after | Code memory |
+|---|---|---|---|---|---|
+| Medium | 1088x612 | 42 / 47 / 51 fps | 33 to 34 ms | 2.7 s | 82 MB |
+| High | 1600x900 | 28 / 28 / 29 fps | 50 ms | 3.3 s | 94 MB |
+
+In the browser playthrough, at 1920x1080 on Medium (drawn at 1224x688): 42 fps on foot, 42 driving, 42 at night.
+
+**Heat.** After about 45 seconds of full load this laptop lowers its processor from about 125% of its base speed to 21%, and frames then take one second or more. The game's own memory stays flat meanwhile. This also explains the pauses described further down. After several long pauses the game now holds itself at 30 frames a second, and the option "Pictures a second" does the same by choice. An earlier run of the same playthrough, straight after a build, ran at a level 30 with 95% of frames within 34 ms, which fits that hold having come on. The report now records whether it did.
+
+**Voices.** See [audio/VOICES.md](audio/VOICES.md): a speech recogniser heard all 5,312 lines, and a program told 23 voices apart.
+
+Bots, `npm run bots 60`:
+
+| Player | Games | Cleared | Exiled | Jurors won, average |
+|---|---|---|---|---|
+| Detective | 60 | 5 | 55 | 0.9 of 7 |
+| Press | 60 | 16 | 44 | 2.3 of 7 |
+| Speaker | 60 | 40 | 20 | 3.7 of 7 |
+| Both | 60 | 20 | 40 | 2.3 of 7 |
+| Idle, and the one who only works | 120 | 0 | 120 | 0 |
+
+With 60 games each, differences of a few wins from the table for 0.9.0 can be chance.
+
+## Version 2.0.0, the new graphics (17 December 2026, never released on its own)
+
+Intel Core i5-8350U laptop, Intel UHD 620 graphics, 8 GB of memory, 60 Hz display, Windows 11, Chrome. Simulation tests: 32 of 32 pass. Browser playthrough: 17 of 17 pass.
+
+`node tools/measure.mjs low,medium,high,ultra 8` at 1600x900, with the game free to lower its own resolution:
+
+| Picture | Drawn at | Average, walking / market / driving | Usual frame | 95th percentile | Ready after | Code memory |
+|---|---|---|---|---|---|---|
+| Low | 1120x630, driving 1008x567 | 60 / 60 / 60 fps | 16.7 ms | 17 ms | 2.3 s | 59 MB |
+| Medium | 1224x688 | 43 / 47 / 51 fps | 16.7 ms | 34 ms | 2.4 s | 63 MB |
+| High | 1600x900 | 29 / 27 / 32 fps | 33 ms | 50 ms | 3.6 s | 75 MB |
+| Ultra | 1440x810, driving 1360x765 | 24 / 27 / 26 fps | 33 ms | 51 to 67 ms | 2.7 s | 85 MB |
+
+- The graphics chip is the limit: a held resolution and the code's own time show the processor waiting for it. A new player on this laptop is given Medium. High is meant for a better graphics chip and has not been measured on one.
+- Resolution has a floor for each setting (70 to 85% of that setting's own size), so it can no longer sink to 55%. Options shows the size really drawn and the average frame rate.
+- Loading times are from this machine's own disk, not over the internet. The built game is 24 MB, of which 4 MB are source maps and 19 MB pictures and models.
+- For spells of 10 to 30 seconds Chrome on this laptop hands out frames only every 100 to 900 ms, on an empty page too. Runs with such a pause were repeated up to five times; one market run (High) and one driving run (Ultra) still contain one.
+
+Everything below was measured on earlier versions with the old graphics.
+
 Measured on 2026-12-15 on an Intel Core i5-8350U laptop with Intel UHD 620 graphics and 8 GB of memory, Windows 11, Chrome.
 
 Version 0.6.0.
@@ -52,7 +127,7 @@ The idle player and the one who only works lost all of their 60 games. These are
 
 - **No human has playtested it yet.** Whether it is fun, clear and fairly paced is unknown until people play.
 - Firefox, Safari, macOS, Linux and gamepads. Screen readers: the walking part of the game is visual and cannot be played with one.
-- Sound was checked only for running without errors, not by ear.
+- **No human has judged the voices.** Software checked that they are clear and different, not that they sound natural.
 
 ## Pauses on the test laptop (0.7.0)
 

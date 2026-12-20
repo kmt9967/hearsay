@@ -1,0 +1,254 @@
+{
+ "roadbike": {
+  "title": "Motorcycle",
+  "author": "Jenna-W",
+  "uid": "fab401e6e0a14c88a3f3bc994627e313",
+  "motor": true,
+  "length": 2.1,
+  "wheelbase": 1.46,
+  "hubs": [
+   [
+    0,
+    0.322,
+    0.726,
+    0.323
+   ],
+   [
+    0,
+    0.313,
+    -0.734,
+    0.315
+   ]
+  ],
+  "seat": [
+   0,
+   0.8,
+   0.003
+  ],
+  "bars": [
+   0.247,
+   1.083,
+   0.328
+  ],
+  "feet": [
+   0.2,
+   0.3,
+   -0.077
+  ],
+  "triangles": {
+   "body": 8574,
+   "front": 1420,
+   "rear": 2016
+  }
+ },
+ "scooter": {
+  "title": "Vintage scooter (renamed; the original title names a maker)",
+  "author": "Tomasoo",
+  "uid": "fe75689a108744b7acf5003d677d4c8e",
+  "motor": true,
+  "length": 1.8,
+  "wheelbase": 1.181,
+  "hubs": [
+   [
+    0,
+    0.291,
+    0.609,
+    0.291
+   ],
+   [
+    0,
+    0.306,
+    -0.572,
+    0.291
+   ]
+  ],
+  "seat": [
+   0,
+   0.824,
+   -0.198
+  ],
+  "bars": [
+   0.234,
+   1.066,
+   0.167
+  ],
+  "feet": [
+   0.2,
+   0.3,
+   -0.04
+  ],
+  "triangles": {
+   "body": 16876,
+   "front": 2732,
+   "rear": 2848
+  }
+ },
+ "mountain": {
+  "title": "Mountain Bike",
+  "author": "sflyds",
+  "uid": "605ad79beee1414da64f7f012a394610",
+  "motor": false,
+  "length": 1.85,
+  "wheelbase": 1.159,
+  "hubs": [
+   [
+    -0.001,
+    0.345,
+    0.58,
+    0.345
+   ],
+   [
+    -0.001,
+    0.353,
+    -0.58,
+    0.345
+   ]
+  ],
+  "seat": [
+   0,
+   0.97,
+   -0.184
+  ],
+  "bars": [
+   0.259,
+   0.98,
+   0.208
+  ],
+  "feet": [
+   0.14,
+   0.328,
+   0.093
+  ],
+  "triangles": {
+   "body": 46856,
+   "front": 5050,
+   "rear": 5050
+  }
+ },
+ "chopper": {
+  "title": "1990 cruiser (renamed; the original title names a maker)",
+  "author": "alpha_0816",
+  "uid": "a38557914e324e418a407071eaedf6ec",
+  "motor": true,
+  "length": 2.4,
+  "wheelbase": 1.656,
+  "hubs": [
+   [
+    0,
+    0.313,
+    0.887,
+    0.313
+   ],
+   [
+    0,
+    0.313,
+    -0.769,
+    0.313
+   ]
+  ],
+  "seat": [
+   0,
+   0.957,
+   0.138
+  ],
+  "bars": [
+   0.589,
+   1.213,
+   0.183
+  ],
+  "feet": [
+   0.2,
+   0.3,
+   -0.024
+  ],
+  "triangles": {
+   "body": 69068,
+   "front": 19284,
+   "rear": 20356
+  }
+ },
+ "bicycle": {
+  "title": "bicycle",
+  "author": "CvO",
+  "uid": "e559f6bccecf44a2b73e1da8ffce6b66",
+  "motor": false,
+  "length": 1.78,
+  "wheelbase": 1.069,
+  "hubs": [
+   [
+    0,
+    0.326,
+    0.564,
+    0.326
+   ],
+   [
+    0,
+    0.327,
+    -0.505,
+    0.326
+   ]
+  ],
+  "seat": [
+   0,
+   0.894,
+   -0.271
+  ],
+  "bars": [
+   0.303,
+   1.128,
+   0.18
+  ],
+  "feet": [
+   0.14,
+   0.31,
+   0.115
+  ],
+  "triangles": {
+   "body": 19336,
+   "front": 3904,
+   "rear": 5626
+  }
+ },
+ "sport": {
+  "title": "1970 super sport (renamed; the original title names a maker)",
+  "author": "Alex.Ka.",
+  "uid": "f121301624174b179ca4d50158797b03",
+  "motor": true,
+  "length": 2.14,
+  "wheelbase": 1.426,
+  "hubs": [
+   [
+    -0.019,
+    0.332,
+    0.76,
+    0.32
+   ],
+   [
+    -0.018,
+    0.34,
+    -0.665,
+    0.339
+   ]
+  ],
+  "seat": [
+   0,
+   0.953,
+   0.056
+  ],
+  "bars": [
+   0.429,
+   1.352,
+   0.478
+  ],
+  "feet": [
+   0.2,
+   0.322,
+   -0.024
+  ],
+  "triangles": {
+   "body": 31209,
+   "front": 2266,
+   "rear": 3566
+  }
+ }
+}

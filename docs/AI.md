@@ -1,6 +1,22 @@
 # The people of Saltmarrow
 
+This page explains the AI **inside** the game. It is a rule-based simulation written for Hearsay. No language model runs while you play. (How generative AI was used to **make** the game is in the [README](../README.md#how-ai-is-used), and the voices are explained in [audio/VOICES.md](audio/VOICES.md).)
+
 The code is in `src/core`: `mind.js` (beliefs), `people.js` (daily life), `will.js` (intentions and memory), `law.js` (wardens), `talk.js` (conversation).
+
+Two kinds of people live in town:
+
+- **22 townspeople with minds.** Seven of them are the jury, four are suspects, four are wardens. Everything on this page is about them.
+- **36 passers-by and six shopkeepers.** They have homes, work, lunch and errands, step out of the way and react to crashes, but keep no beliefs of their own. A passer-by who saw you do something may tell the next townsperson they meet.
+
+```
+ something happens ──► who could see it? ──► BELIEF: what, how bad, how sure, who, and from whom
+                        distance, light,          │
+                        rain, sharp eyes          ├──► told to the next person they meet (trusted? exaggerated? colour wrong?)
+                                                  ├──► how they greet you, what they charge, whether they report you
+                                                  ├──► errands: argue for you, work against you, ask for money
+                                                  └──► suspicion over five names ──► the jury's vote
+```
 
 ## Facts and beliefs
 
