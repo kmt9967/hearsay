@@ -1,2 +1,4 @@
+# Everybody gets the same line endings, so that the build matches on Windows too.
+* text=auto eol=lf
 # The finished build is served exactly as it was made.
 site/** -text
