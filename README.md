@@ -4,7 +4,7 @@
 
 **An open world that remembers you.** An original open-world social mystery that runs in your browser.
 
-### [Play it now, free](https://kmt9967.github.io/hearsay/) · [Watch the video](https://youtu.be/Af_6bXEgmWg) · [Presentation (PDF)](deck/Hearsay-Presentation.pdf)
+### [Play it now, free](https://kmt9967.github.io/hearsay/) · [Watch the video](https://youtu.be/ToWr9-1Ed_I) · [Presentation (PDF)](deck/Hearsay-Presentation.pdf)
 
 The ferry *Marigold* burned, and you were the last one seen on the quay. At noon on day 4, seven townspeople vote on whether you stay. They do not judge what happened. They judge what they believe.
 
@@ -12,7 +12,7 @@ Nobody in Saltmarrow knows anything they have not seen or been told. Take a car 
 
 Made for the **Ultimate AI Game Hackathon** (Starfield Labs) by team **Teqprotech**: Talal Khawaja and Aqeel Urooj. The version submitted is **2.2.0**.
 
-[![The gameplay video](docs/images/video.jpg)](https://youtu.be/Af_6bXEgmWg)
+[![The gameplay video](docs/images/video.jpg)](https://youtu.be/ToWr9-1Ed_I)
 
 *The gameplay video, under five minutes. Every picture on this page is from the released game, 2.2.0, at its Ultra setting, unless it says otherwise.*
 
@@ -185,7 +185,7 @@ This repository is a clean copy of the released source. It was developed in a pr
 - **Speed depends on your computer.** On our test laptop (Intel Core i5-8350U, UHD 620 graphics) the live game ran at 26 to 29 frames a second on Medium, held to 30. Lower the picture quality under Options if it is slow.
 - **The first visit is long:** about 26 MB before you can play, 16 to 23 seconds on our laptop, and more as you meet people.
 - Most buildings are fronts only. Fourteen places can be entered.
-- **Small faults we found while filming, still in 2.2.0.** A haircut from the barber sits too far forward on the head (hats and the hair you start with fit). On the touch controls, the Gas button slides over Brake while you hold it, and a status box covers part of the SHOP menu. The controls still work.
+- **Small faults we found while filming, still in 2.2.0.** A haircut from the barber sits too far forward on the head (hats and the hair you start with fit). On the touch controls, the Gas button slides over Brake while you hold it, and a status box covers part of the SHOP menu; the controls still work. A car stopped across a kerb stays level, so its wheels on the road side can hang up to 14 cm above the ground.
 - Physics and some animation are simplified; it is not a full physics simulation.
 - No structured playtest with outside players yet.
 - English only. Needs a browser with WebGL 2. Tested in Chrome on Windows.
