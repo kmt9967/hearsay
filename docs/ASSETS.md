@@ -10,7 +10,8 @@ Files named `*_n.webp` and `*_d.webp` hold the relief and shine of the model wit
 |---|---|
 | The town, boats, street furniture, trees, hills, sky, water and weather | `src/render`, wearing the photographs below |
 | Shop names, posters and street names | Written for the game, painted by `src/render/lettering.js` |
-| `light.png`, the baked light of the town | `tools/bake.mjs` |
+| `light.png` and `light.webp`, the baked light of the town | `tools/bake.mjs` |
+| `half/`, half-size copies of the pictures in `surface`, `people` and `cars`, same sources and licences | `tools/small.py` |
 | `surface/water.webp`, the ripples | `tools/textures.mjs` |
 | `faces/*.webp`, the portraits | Photographed inside the game by `tools/portraits.mjs`, so they show the Rocketbox people below |
 | Sound effects, street sounds and music | Synthesised by `src/audio/audio.js` and `src/audio/town.js` |
@@ -59,7 +60,7 @@ Changed by `tools/people.mjs`: joined into one mesh with three levels of detail,
 | `people/x8.*` | A passer-by | Adults/Female_Adult_05 |
 | `people/x9.*` | A passer-by | Adults/Female_Adult_09 |
 | `people/x10.*` | A passer-by | Adults/Female_Adult_12 |
-| `people/moves.glb` | Everyone | Animations of the same library |
+| `people/moves.glb` | Everyone | Animations of the same library. Since December 2026 also its slow walk, slow run, fast run, bruised walk and injured run (`walk_slow_01`, `run_slow_01`, `run_fast_01`, `walk_bruised`, `run_injured`), fetched by `tools/fetch-people.mjs` |
 
 ## Cars: Sketchfab, Creative Commons Attribution 4.0
 
@@ -88,9 +89,10 @@ a motorcycle, a sports motorcycle, a cruiser motorcycle and a moped.
 
 | File | Original | Author |
 |---|---|---|
+| `bikes/far.glb` | The six below, simplified for a distance by `tools/bikes-far.mjs`: same authors, same licence | See below |
 | `bikes/roadbike.glb` | [Motorcycle](https://sketchfab.com/3d-models/fab401e6e0a14c88a3f3bc994627e313) | Jenna-W |
 | `bikes/scooter.glb` | [Piaggio SI Scooter](https://sketchfab.com/3d-models/fe75689a108744b7acf5003d677d4c8e) | Tomasoo |
-| `bikes/mountain.glb` | [Mountain Bike](https://sketchfab.com/3d-models/605ad79beee1414da64f7f012a394610) | sflyds |
+| `bikes/mountain.glb` | [Mountain Bike](https://sketchfab.com/3d-models/605ad79beee1414da64f7f012a394610), coloured by `tools/bikes-paint.mjs` | sflyds |
 | `bikes/chopper.glb` | [1990 Fatboy inspired Cruiser Motorcycle](https://sketchfab.com/3d-models/a38557914e324e418a407071eaedf6ec) | alpha_0816 |
 | `bikes/bicycle.glb` | [bicycle](https://sketchfab.com/3d-models/e559f6bccecf44a2b73e1da8ffce6b66) | CvO |
 | `bikes/sport.glb` | [Honda CB 750 F Super Sport 1970](https://sketchfab.com/3d-models/f121301624174b179ca4d50158797b03) | Alex.Ka. |

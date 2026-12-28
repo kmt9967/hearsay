@@ -14,6 +14,7 @@ export function carBodies(s) {
   const grid = new Map(),
     all = [];
   for (const c of [...s.cars, ...s.traffic]) {
+    if (c.lv > 1.5) continue; /* up in the car park, over everyone's heads */
     const b = half(c),
       o = { car: c, x: c.x, z: c.z, c: Math.cos(c.a), s: Math.sin(c.a), w: b.w, d: b.d, reach: Math.hypot(b.w, b.d) };
     all.push(o);

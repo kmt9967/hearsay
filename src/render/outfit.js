@@ -25,61 +25,136 @@ function streaks() {
     g.fillStyle = `rgb(${v},${v},${v})`;
     g.fillRect(x, y, w, l);
   }
+  for (let x = 0; x < 64; x++)
+    g.clearRect(
+      x,
+      0,
+      1,
+      10 + ((x * 29) % 17) + ((x * 13) % 11),
+    ); /* ragged ends at the hairline (v = 1 is the picture's top): the edge breaks into strands over the hair painted on the scalp */
   strands = new THREE.CanvasTexture(c);
   strands.wrapS = strands.wrapT = THREE.RepeatWrapping;
   strands.colorSpace = THREE.SRGBColorSpace;
   return strands;
 }
 
-/** A shell over the skull, down to a hairline that sits high at the forehead and low at the nape. */
-function shell({ thick, front, side, back, bump = 0, lift = 0, slick = 0, part = 0 }) {
-  const A = 40,
-    T = 14,
-    pos = [],
+const A = 48,
+  T = 16,
+  C = [0, .885, -.006]; // the haircut's grid round the head, and the middle of the skull
+/** The way out from the middle of the skull: `az` 0 is the face, `ph` 0 is straight up. */
+const way = (az, ph) => [Math.sin(ph) * Math.sin(az), Math.cos(ph), Math.sin(ph) * Math.cos(az)];
+/** How far the skin lies from the middle of the skull in every direction, read off the model itself, so a haircut sits on this
+ *  head and not on an egg about its size. Loose strands (their own corner of the picture) do not count. */
+function skull(g) {
+  const p = g.attributes.position,
+    uv = g.attributes.uv,
+    ix = g.index,
+    tri = [],
+    at = (i) => [p.getX(i) - C[0], p.getY(i) - C[1], p.getZ(i) - C[2]];
+  for (let k = 0; k < ix.count; k += 3) {
+    const t = [ix.getX(k), ix.getX(k + 1), ix.getX(k + 2)];
+    if (t.some((i) => p.getY(i) < .78 || (uv.getX(i) > .5714 && uv.getY(i) > .75))) continue;
+    tri.push(t.map(at));
+  }
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const far = (d) => {
+    let best = 0;
+    for (const [a, b, c] of tri) {
+      const u = less(b, a),
+        v = less(c, a),
+        h = cross(d, v),
+        det = dot(u, h);
+      if (Math.abs(det) < 1e-12) continue;
+      const s = [-a[0], -a[1], -a[2]],
+        m = dot(s, h) / det,
+        q = cross(s, u),
+        n = dot(d, q) / det,
+        t = dot(v, q) / det;
+      if (m > -.001 && n > -.001 && m + n < 1.002 && t > best && t < .16) best = t;
+    }
+    return best || .1;
+  };
+  const N = 48,
+    M = 24,
+    R = Array.from({ length: N }, (_, a) =>
+      Array.from({ length: M + 1 }, (_, b) => far(way((a / N) * Math.PI * 2, (b / M) * 2.1))),
+    );
+  for (let pass = 0; pass < 3; pass++) {
+    const S = R.map((c, a) =>
+      c.map((r, b) => (R[(a + 1) % N][b] + R[(a + N - 1) % N][b] + c[Math.min(M, b + 1)] + c[Math.max(0, b - 1)] + 2 * r) / 6),
+    );
+    S.forEach((c, a) =>
+      c.forEach((r, b) => {
+        R[a][b] = pass < 2 ? Math.max(r, R[a][b]) : r;
+      }),
+    );
+  } /* round off the model's flat faces, outwards */
+  return (az, ph) => {
+    const x = ((((az / (Math.PI * 2)) % 1) + 1) % 1) * N,
+      y = Math.min(M - .001, (ph / 2.1) * M),
+      a = Math.floor(x) % N,
+      b = Math.floor(y),
+      u = x - Math.floor(x),
+      v = y - b,
+      n = (a + 1) % N;
+    return (R[a][b] * (1 - u) + R[n][b] * u) * (1 - v) + (R[a][b + 1] * (1 - u) + R[n][b + 1] * u) * v;
+  };
+}
+/** A shell over the skull, down to a hairline that sits high at the forehead and low at the nape, thinning out towards it. */
+function shell(rad, { thick, front, side, back, bump = 0, lift = 0, slick = 0, part = 0 }) {
+  const pos = [],
     uv = [],
-    idx = [],
-    C = [0, .885, .0],
-    R = [.096, .118, .113];
+    nor = [],
+    idx = [];
   for (let a = 0; a <= A; a++) {
     const az = (a / A) * Math.PI * 2,
       fz = Math.cos(az),
       fx = Math.sin(az),
-      lim = fz > 0 ? side + (front - side) * fz * fz : side + (back - side) * fz * fz; // az 0 is the face
+      lim = side + ((fz > 0 ? front : back) - side) * fz * fz;
     for (let t = 0; t <= T; t++) {
       const ph = (t / T) * lim,
+        d = way(az, ph),
+        edge = Math.min(1, (1 - t / T) * 5),
         r =
-          1 +
-          thick / .1 +
-          bump * Math.sin(az * 9) * Math.sin(ph * 7) +
-          lift * Math.cos(ph) +
-          part * Math.max(0, fx) * Math.cos(ph) * .6;
-      const x = Math.sin(ph) * fx * R[0] * r,
-        y = Math.cos(ph) * R[1] * r,
-        z = Math.sin(ph) * fz * R[2] * r - slick * Math.sin(ph) * Math.max(0, -fz) * .3;
-      pos.push(C[0] + x, C[1] + y, C[2] + z);
-      uv.push((a / A) * 3, t / T);
+          rad(az, ph) *
+            (1 +
+              edge *
+                (bump * Math.sin(az * 9) * Math.sin(ph * 7) +
+                  lift * Math.cos(ph) +
+                  part * Math.max(0, fx) * Math.cos(ph) * .6)) +
+          .0012 +
+          thick * edge;
+      pos.push(C[0] + d[0] * r, C[1] + d[1] * r, C[2] + d[2] * r - slick * edge * Math.sin(ph) * Math.max(0, -fz) * .1);
+      uv.push((a / A) * 7, t / T);
+      nor.push(d[0] / .85, d[1], d[2]);
     }
   }
   for (let a = 0; a < A; a++)
     for (let t = 0; t < T; t++) {
       const p = a * (T + 1) + t,
         q = p + T + 1;
-      idx.push(p, q, p + 1, q, q + 1, p + 1);
-    }
+      idx.push(p, p + 1, q, q, p + 1, q + 1);
+    } /* facing out */
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  if (bump) g.computeVertexNormals();
+  else {
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.normalizeNormals();
+  }
   return g;
 }
 const CUTS = {
   // thickness and hairline angles, in the model's measure
-  crop: { thick: .004, front: 1.0, side: 1.5, back: 1.95 },
-  side: { thick: .007, front: .95, side: 1.45, back: 1.9, part: .05, lift: .02 },
-  slick: { thick: .005, front: .85, side: 1.4, back: 1.9, slick: .08 },
-  buzz: { thick: .0015, front: 1.05, side: 1.5, back: 1.95 },
-  curls: { thick: .014, front: 1.05, side: 1.5, back: 1.9, bump: .025, lift: .02 },
+  crop: { thick: .004, front: .84, side: 1.28, back: 1.72 },
+  side: { thick: .007, front: .84, side: 1.28, back: 1.72, part: .05, lift: .02 },
+  slick: { thick: .005, front: .8, side: 1.25, back: 1.75, slick: .08 },
+  buzz: { thick: .0008, front: .8, side: 1.2, back: 1.6 },
+  curls: { thick: .014, front: .9, side: 1.32, back: 1.75, bump: .025, lift: .02 },
 };
 
 /** Hats, turned on a lathe where they are round. */
@@ -224,6 +299,7 @@ function hat(id, tint) {
 export class Outfit {
   constructor(person) {
     this.p = person;
+    person.material.userData.scalp.value = 1;
     this.key = '';
     this.root = new THREE.Group();
     this.root.matrixAutoUpdate = false;
@@ -235,7 +311,8 @@ export class Outfit {
     const k = mesh.skeleton.bones.indexOf(person.head);
     const scale = mesh.geometry.boundingBox ?? (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox);
     this.root.matrix.copy(mesh.skeleton.boneInverses[k]).multiply(mesh.bindMatrix);
-    this.top = scale.max.y; // model space to head space
+    this.top = scale.max.y;
+    this.mesh = mesh; // model space to head space
   }
   wear(p) {
     const w = p.wear ?? {},
@@ -267,14 +344,18 @@ export class Outfit {
         o.material?.dispose?.();
       });
     }
+    const covered = w.hat && w.hat !== 'none';
     if (CUTS[h.cut]) {
+      /* flat under a hat */
       const m = new THREE.Mesh(
-        shell(CUTS[h.cut]),
-        new THREE.MeshStandardMaterial({ color: tint ?? NATURAL, map: streaks(), roughness: .62, metalness: 0 }),
+        shell(
+          (this.skull ??= skull(this.mesh.geometry)),
+          covered ? { ...CUTS[h.cut], thick: .002, bump: 0, lift: 0, part: 0, slick: 0 } : CUTS[h.cut],
+        ),
+        new THREE.MeshStandardMaterial({ color: tint ?? NATURAL, map: streaks(), roughness: .74, metalness: 0, alphaTest: .5 }),
       );
       m.material.map.repeat.set(1, 1);
       m.castShadow = true;
-      m.scale.setScalar(this.top);
       this.root.add(m);
     }
     if (w.hat && w.hat !== 'none') {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/core/game.js';
 import { BUILDINGS, ROOM_IDS as ENTER, VENUES, SHUT, collide, inWall, roomAt, sees } from '../src/core/city.js';
-import { ROOMS, roomSpot } from '../src/core/rooms.js';
+import { FLAT, ROOMS, roomSpot, viewed } from '../src/core/rooms.js';
 import { HANDS, counterLine } from '../src/core/counter.js';
 import { pointsAtPlayer } from '../src/core/mind.js';
 import { SOLIDS, overlap } from '../src/core/solids.js';
@@ -113,8 +113,11 @@ test('whoever works there is behind the counter, and can be talked to and served
     const { g, p } = outside('tailor', h);
     walk(g, 0, -1, 75);
     if (p.room !== 'tailor') continue;
+    if (!roomSpot(g.state, 'marlo')) continue;
+    for (let k = 0; k < 600 && g.server('tailor') !== 'marlo'; k++) walk(g, 0, 0, 1);
+    walk(g, 0, 0, 60);
     const sp = roomSpot(g.state, 'marlo');
-    if (!sp) continue;
+    assert.ok(sp && !sp.walk); /* in at the door behind you and round the counter */
     Object.assign(p, { x: ROOMS.tailor.serve.x, z: ROOMS.tailor.serve.z });
     g.update(1 / 30, {});
     const acts = g.actions().map((a) => a.id);
@@ -134,6 +137,8 @@ function atCounter(seed = 11) {
     const { g, p } = outside('tailor', h, seed);
     walk(g, 0, -1, 75);
     if (!roomSpot(g.state, 'marlo')) continue;
+    for (let k = 0; k < 600 && g.server('tailor') !== 'marlo'; k++) walk(g, 0, 0, 1);
+    if (g.server('tailor') !== 'marlo') continue;
     Object.assign(p, { x: ROOMS.tailor.serve.x, z: ROOMS.tailor.serve.z });
     g.update(1 / 30, {});
     return { g, p, s: g.state };
@@ -225,15 +230,25 @@ test('food at the café and the Bell, and the doctor, help and cost', () => {
   for (let h = 9; h < 19; h += .5) {
     const { g, r, p } = outside('cafe', h);
     walk(g, 0, inward(r), 60);
-    walk(g, 0, 0, 90);
-    if (!g.server('cafe')) continue; // in, then a moment for whoever was outside to follow
+    walk(g, 0, 0, 480);
+    if (!g.server('cafe')) continue; // in, then time for whoever was outside to follow and walk round the counter
     Object.assign(p, { x: r.serve.x, z: r.serve.z, hp: 50 });
     g.state.money = 10;
     g.update(1 / 30, {});
     assert.ok(g.actions().some((a) => a.id === 'eat:meal'));
     g.act('eat:meal');
     assert.equal(g.state.money, 4);
-    assert.ok(Math.abs(p.hp - 75) < 1, `${p.hp}`);
+    {
+      const q = r.places.find((o) => {
+        Object.assign(p, { x: o.out.x, z: o.out.z, vx: 0, vz: 0 });
+        g.update(1 / 30, {});
+        return g.actions().some((a) => a.id.startsWith('dine:'));
+      });
+      assert.ok(q);
+      g.act(g.actions().find((a) => a.id.startsWith('dine:')).id);
+      for (let k = 0; k < 300; k++) g.update(1 / 30, {});
+    }
+    assert.ok(Math.abs(p.hp - 75) < 1.5, `${p.hp}`); /* carried to a table and eaten there (core/shops.js) */
     const bar = outside('bar', 13);
     walk(bar.g, 0, inward(bar.r), 60);
     Object.assign(bar.p, { x: bar.r.serve.x, z: bar.r.serve.z });
@@ -380,8 +395,9 @@ test('the east side: every counter can be walked to from the door, and somebody 
     if (r.serve) assert.ok(g.server(id), `${id}: nobody serves`);
   }
 });
-test('the diner, the grocery and the Oyster Shack sell food: it costs money and does you good', () => {
-  for (const id of ['diner', 'grocer', 'catch']) {
+test('the diner and the Oyster Shack sell food over the counter: it costs money, and a plate is put in your hands', () => {
+  /* the grocery sells off its shelves now: shops.test.mjs */
+  for (const id of ['diner', 'catch']) {
     const { g, p } = served(id);
     p.hp = 40;
     const all = g.roomActions(),
@@ -398,7 +414,8 @@ test('the diner, the grocery and the Oyster Shack sell food: it costs money and 
     );
     const was = g.state.money;
     assert.ok(g.act(list[0].id));
-    assert.ok(g.state.money < was && p.hp > 40, id);
+    assert.ok(g.state.money < was && p.tray, id);
+    p.tray = null;
     g.state.money = 0;
     g.update(1 / 30, {});
     assert.ok(food(g.roomActions()).length === 3 && food(g.roomActions()).every((a) => a.off), `${id}: no credit`);
@@ -444,14 +461,16 @@ test('the Strip Outfitters sells clothes and cuts hair, and counts what a regula
 });
 test('everyone who serves in the east has something to say, and buying there never touches the story', () => {
   for (const [id, h] of Object.entries(HANDS)) {
-    const keys = [
-      'first',
-      'back',
-      'sold',
-      'short',
-      ...(id === 'keep' ? [] : ['regular', 'wary']),
-      ...(id === 'sal' ? ['chair', 'cut'] : []),
-    ];
+    const keys = h.piano
+      ? ['tip', 'asked', 'news', 'loud', 'quiet']
+      : [
+          'first',
+          'back',
+          'sold',
+          'short',
+          ...(id === 'keep' ? [] : ['regular', 'wary']),
+          ...(id === 'sal' ? ['chair', 'cut'] : []),
+        ];
     for (const k of keys) assert.ok(counterLine(id, k), `${id}: ${k}`);
     assert.ok(ROOMS[h.room].staff, id);
   }
@@ -459,4 +478,315 @@ test('everyone who serves in the east has something to say, and buying there nev
     minds = JSON.stringify(g.state.minds);
   g.act('eat:burger');
   assert.equal(JSON.stringify(g.state.minds), minds);
+});
+test('the flat has eight rooms, and you can walk from the front door into every one of them', () => {
+  const r = ROOMS.flat,
+    R = .36,
+    G = .1,
+    solid = r.things.filter((t) => !FLAT.has(t.kind) && t.kind !== 'mirror'),
+    free = (x, z) =>
+      x > r.x0 + R &&
+      x < r.x1 - R &&
+      z > r.z0 + R &&
+      z < r.z1 - R &&
+      !solid.some((t) => Math.hypot(x - Math.max(t.x0, Math.min(t.x1, x)), z - Math.max(t.z0, Math.min(t.z1, z))) < R);
+  const seen = new Set(),
+    key = (i, j) => `${i},${j}`,
+    at = (i, j) => [r.x0 + i * G, r.z0 + j * G],
+    i0 = Math.round((r.door.x - r.x0) / G),
+    j0 = Math.round((r.z1 - .6 - r.z0) / G),
+    queue = [[i0, j0]];
+  seen.add(key(i0, j0));
+  while (queue.length) {
+    const [i, j] = queue.shift();
+    for (const [a, b] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const k = key(i + a, j + b);
+      if (!seen.has(k) && free(...at(i + a, j + b))) {
+        seen.add(k);
+        queue.push([i + a, j + b]);
+      }
+    }
+  }
+  assert.equal(r.cells.length, 8);
+  const spots = [...seen].map((k) => at(...k.split(',').map(Number)));
+  for (const [n, c] of r.cells.entries())
+    assert.ok(
+      spots.filter(([x, z]) => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1).length * G * G > 5,
+      `room ${n} has too little floor you can stand on`,
+    );
+  for (const k of ['bed', 'wardrobe', 'cook', 'safe', 'sofa'])
+    assert.ok(
+      spots.some(([x, z]) => Math.hypot(x - r[k].x, z - r[k].z) < 1.1),
+      `the ${k} is out of reach`,
+    );
+  const list = r.things.filter((t) => t.piece);
+  for (const t of list)
+    for (const w of r.walls)
+      assert.ok(
+        Math.min(t.x1, w.x1) - Math.max(t.x0, w.x0) < .001 || Math.min(t.z1, w.z1) - Math.max(t.z0, w.z0) < .001,
+        `${t.kind} stands in a wall`,
+      );
+});
+test('at the flat you can cook, use the strongbox and watch television, once it is yours', () => {
+  const o = outside('flat', 13);
+  walk(o.g, 0, inward(o.r), 45);
+  const { g, p, r } = o,
+    s = g.state,
+    stand = (q) => {
+      Object.assign(p, { x: q.x, z: q.z, vx: 0, vz: 0 });
+      g.update(1 / 30, {});
+    },
+    ids = () => g.roomActions().map((a) => a.id);
+  s.money = 30;
+  stand(r.cook);
+  assert.deepEqual(ids(), ['lease:flat'], 'nothing works in a flat that is not yours');
+  s.flat = true;
+  p.hp = 40;
+  assert.ok(ids().includes('flat:cook'));
+  assert.ok(g.act('flat:cook'));
+  assert.equal(s.money, 26);
+  assert.ok(p.hp >= 65);
+  stand(r.safe);
+  assert.ok(g.act('flat:put'));
+  assert.equal(s.money, 0);
+  assert.ok(g.act('flat:take'));
+  assert.equal(s.money, 26);
+  stand({ x: r.sofa.x + Math.sin(r.sofa.a) * .8, z: r.sofa.z + Math.cos(r.sofa.a) * .8 });
+  assert.ok(g.act('flat:sit'));
+  assert.ok(p.sitting);
+  g.update(1 / 30, {});
+  assert.ok(ids().includes('flat:tv'));
+  assert.ok(g.act('flat:tv'));
+  assert.equal(p.watching?.id, 'flat');
+  assert.ok(g.act('stand'));
+  g.update(1 / 30, {});
+  assert.ok(!p.sitting);
+  Object.assign(p, { x: r.door.x, z: r.door.z - r.door.out * .8 });
+  g.update(1 / 30, {});
+  walk(g, 0, -inward(r), 60);
+  assert.ok(!p.room, 'did not get out');
+  assert.ok(!p.watching, 'still watching in the street');
+});
+test('a game saved in the old one-room flat, where a wall stands now, puts you beside it', () => {
+  for (const [u, v] of [
+    [12.2, 5],
+    [15.2, 5.6],
+    [21.6, 7],
+    [5, 5.9],
+    [7.4, 8],
+    [26.3, 9.6],
+    [3.9, 10],
+  ]) {
+    const { g } = outside('flat', 13),
+      old = JSON.parse(JSON.stringify(g.state)),
+      q = ROOMS.flat.at(u, v);
+    old.flat = true;
+    Object.assign(old.player, { x: q.x, z: q.z, room: 'flat' });
+    const n = new Game(11, old),
+      p = n.state.player;
+    for (let i = 0; i < 30; i++) n.update(1 / 30, {});
+    assert.equal(p.room, 'flat', `${u},${v}: thrown out`);
+    for (const w of ROOMS.flat.things)
+      if (!FLAT.has(w.kind))
+        assert.ok(
+          Math.hypot(p.x - Math.max(w.x0, Math.min(w.x1, p.x)), p.z - Math.max(w.z0, Math.min(w.z1, p.z))) > .3,
+          `${u},${v}: still in the ${w.kind}`,
+        );
+  }
+});
+test('after sleeping or cooking you are still in the room, and can walk away', () => {
+  for (const [id, spot, what] of [
+    ['home', 'bed', 'sleep:8'],
+    ['home', 'bed', 'sleep:4'],
+    ['flat', 'bed', 'sleep:8'],
+    ['flat', 'cook', 'flat:cook'],
+    ['grand', 'serve', 'stay:8'],
+  ]) {
+    const { g, p, r } = outside(id, 13);
+    walk(g, 0, inward(r), 45);
+    g.state.flat = true;
+    g.state.money = 60;
+    Object.assign(p, { x: r[spot].x, z: r[spot].z, vx: 0, vz: 0 });
+    g.update(1 / 30, {});
+    assert.ok(g.act(what), `${id}: ${what} not on offer`);
+    g.drain();
+    walk(g, 0, 0, 3);
+    assert.equal(p.room, id, `${id}: forgotten after ${what}`);
+    assert.ok(!g.drain().some((e) => e.type === 'outroom'), id);
+    const from = { x: p.x, z: p.z };
+    let far = 0;
+    for (const [x, z] of [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ]) {
+      walk(g, x, z, 25);
+      far = Math.max(far, Math.hypot(p.x - from.x, p.z - from.z));
+    }
+    assert.ok(far > .8, `${id}: stuck after ${what} (${far.toFixed(2)} m)`);
+  }
+});
+
+const { wayAbout } = await import('../src/core/shops.js'),
+  box = (t) => (t.round ? [t.x - t.r, t.z - t.r, t.x + t.r, t.z + t.r] : [t.x0, t.z0, t.x1, t.z1]);
+const doorOf = (r) => ({ x: r.door.x, z: r.door.z - r.door.out * .85 }),
+  clear = (p, by = .3) => {
+    const q = { ...p };
+    collide(q, by);
+    return Math.hypot(q.x - p.x, q.z - p.z) < .03;
+  };
+
+test("the furniture stands inside its room, in front of nobody's door, and no piece runs into another", () => {
+  const ok = new Set(['bars bars', 'counter case', 'lift lifted']); // the corner of the cell, the cakes on the counter, the car on Bram's lift
+  for (const r of Object.values(ROOMS)) {
+    const T = r.things.filter((t) => !FLAT.has(t.kind) && !['partition', 'stall', 'mirror'].includes(t.kind));
+    T.forEach((t, i) => {
+      const a = box(t);
+      assert.ok(
+        a[0] > r.x0 - .06 && a[2] < r.x1 + .06 && a[1] > r.z0 - .06 && a[3] < r.z1 + .06,
+        `${r.id}: the ${t.kind} sticks out of the room`,
+      );
+      for (const o of T.slice(i + 1)) {
+        const b = box(o),
+          over = Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > .02 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > .02;
+        assert.ok(
+          !over || ok.has(`${t.kind} ${o.kind}`) || ok.has(`${o.kind} ${t.kind}`),
+          `${r.id}: ${t.kind} and ${o.kind} run into each other`,
+        );
+      }
+    });
+    for (let d = .6; d < 2; d += .2)
+      assert.ok(
+        clear({ x: r.door.x, z: r.door.z - r.door.out * d }),
+        `${r.id}: something stands ${d.toFixed(1)} m inside the door`,
+      );
+  }
+});
+
+test('every place in a room that somebody uses can be walked to from the door', () => {
+  for (const r of Object.values(ROOMS)) {
+    const S = {
+      staff: r.staff,
+      serve: r.serve,
+      help: r.help,
+      aide: r.aide,
+      wardrobe: r.wardrobe,
+      till: r.till,
+      cook: r.cook,
+      safe: r.safe,
+      barber: r.barber,
+    };
+    (r.picks ?? []).forEach((p, i) => (S[`shelf ${i}`] = p));
+    (r.places ?? []).forEach((p, i) => (S[`place ${i}`] = p.out));
+    (r.booths ?? []).forEach((p, i) => (S[`booth ${i}`] = p.front));
+    r.easy.forEach((p, i) => (S[`soft seat ${i}`] = p.out));
+    for (const [k, p] of Object.entries(S))
+      if (p) {
+        const e = wayAbout(r, doorOf(r), p)?.at(-1),
+          d = e ? Math.hypot(e.x - p.x, e.z - p.z) : 99;
+        assert.ok(d < (k.startsWith('soft') ? .6 : .45), `${r.id}: ${k} is ${d.toFixed(2)} m from anywhere you can walk to`);
+      }
+    r.seats.forEach((p, i) => {
+      const e = wayAbout(r, doorOf(r), p)?.at(-1),
+        d = e ? Math.hypot(e.x - p.x, e.z - p.z) : 99;
+      assert.ok(d < 1.8, `${r.id}: seat ${i} is ${d.toFixed(2)} m from anywhere you can walk to`);
+    });
+  }
+});
+
+test('you can sit down on any free sofa or armchair, get up clear of the furniture, and nobody sits on you', () => {
+  let n = 0;
+  for (const r of Object.values(ROOMS))
+    r.easy.forEach((q, i) => {
+      const { g, p } = outside(r.id, 11);
+      if (r.lease) g.state.flat = true;
+      walk(g, 0, inward(r), 60);
+      assert.equal(p.room, r.id);
+      assert.ok(clear(q.out, .3), `${r.id} ${i}: nowhere to put your feet`);
+      g.state.walkers = [];
+      Object.assign(p, { x: q.out.x, z: q.out.z, vx: 0, vz: 0 });
+      g.update(1 / 30, {});
+      const o = g.actions().find((a) => a.id === `lounge:${i}`);
+      if (!o && g.actions().some((a) => a.id.startsWith('lounge:'))) return;
+      assert.ok(o, `${r.id} ${i}: not offered`);
+      g.act(o.id);
+      g.update(1 / 30, {});
+      assert.deepEqual([p.sitting.bench.x, p.sitting.bench.z, p.a], [q.x, q.z, q.a]);
+      assert.ok(!g.actions().some((a) => a.id.startsWith('lounge:')), 'already sitting');
+      g.act('stand');
+      g.update(1 / 30, {});
+      assert.equal(p.sitting, null);
+      assert.equal(p.room, r.id);
+      assert.ok(Math.hypot(p.x - q.out.x, p.z - q.out.z) < .1, 'where your feet were');
+      n++;
+    });
+  assert.ok(n >= 12, `${n} seats tried`);
+});
+
+test('a game saved standing where furniture has since been put is set down beside it', () => {
+  for (const [id, kind] of [
+    ['garage', 'sheeted'],
+    ['bar', 'pool'],
+    ['grand', 'piano'],
+    ['home', 'armchair'],
+    ['clinic', 'desk'],
+  ]) {
+    const { g, r, p } = outside(id),
+      t = r.things.find((q) => q.kind === kind);
+    walk(g, 0, inward(r), 60);
+    Object.assign(p, { x: (t.x0 + t.x1) / 2, z: (t.z0 + t.z1) / 2, vx: 0, vz: 0 });
+    const h = Game.load ? Game.load(g.save()) : g;
+    for (let k = 0; k < 20; k++) h.update(1 / 30, {});
+    const q = h.state.player;
+    assert.equal(q.room, id, `${id}: put out of the room`);
+    assert.ok(clear(q, .25), `${id}: still in the ${kind}`);
+  }
+});
+
+test('from the street you see who is in: they keep their places as you step out, and come and go by the door', () => {
+  const { g, r, p } = outside('tailor', 10),
+    s = g.state,
+    S = 1 / 30,
+    still = () => {
+      Object.assign(p, { x: r.door.x + 5, z: r.door.z + r.door.out * 3, vx: 0, vz: 0 });
+      s.walkers = [];
+      g.step(S, {});
+      g.drain();
+    };
+  walk(g, 0, inward(r), 75);
+  assert.equal(p.room, 'tailor');
+  walk(g, 0, 0, 30 * 15);
+  const inside = Object.keys(s.npcs).filter((id) => roomSpot(s, id)),
+    was = inside.map((id) => ({ ...roomSpot(s, id) }));
+  assert.ok(inside.includes('marlo') && !was.some((q) => q.walk), 'everybody in their places');
+  walk(g, 0, -inward(r), 100);
+  assert.ok(!p.room);
+  assert.equal(viewed(s), 'tailor');
+  inside.forEach((id, k) => {
+    const q = roomSpot(s, id, 'tailor');
+    assert.ok(q && Math.hypot(q.x - was[k].x, q.z - was[k].z) < .05, `${id} moved when you stepped out`);
+    assert.equal(roomSpot(s, id), null, 'but nobody in there is in the room with you');
+  });
+  s.t = 11.8 * HOUR;
+  let last = null,
+    seen = 0,
+    out = false;
+  for (let i = 0; i < 30 * 40 && !out; i++) {
+    still();
+    const n = s.npcs.marlo,
+      q = n.inside ? roomSpot(s, 'marlo', 'tailor') : n;
+    if (last) assert.ok(Math.hypot(q.x - last.x, q.z - last.z) < .45, 'marlo jumped');
+    if (q.walk) seen++;
+    last = { x: q.x, z: q.z };
+    out = !n.inside;
+  }
+  assert.ok(out && seen > 60, 'walks out by the door while you watch');
+  Object.assign(p, { x: r.door.x + 60, z: r.door.z + 30 });
+  assert.notEqual(viewed(s), 'tailor');
 });

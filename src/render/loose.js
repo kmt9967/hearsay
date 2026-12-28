@@ -1,6 +1,7 @@
 // The light things about the street (core/loose.js) as they lie now, the planks of a broken crate, and the bits that fly off
 // in a crash: glass that glitters and drops, splinters of wood. All drawn by the game's own code.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundAt } from '../core/city.js';
 import { LOOSE, THINGS, thing } from '../core/loose.js';
 
@@ -45,6 +46,19 @@ const stripes = (x, w, h) => {
   x.fillStyle = '#eceae2';
   x.fillRect(0, h * .22, w, h * .16);
   x.fillRect(0, h * .52, w, h * .14);
+};
+const boards = (x, w, h) => {
+  x.fillStyle = '#eceae2';
+  x.fillRect(0, 0, w, h);
+  x.fillStyle = '#c8321e';
+  for (let k = -1; k < 8; k++) {
+    x.beginPath();
+    x.moveTo(k * 32, h);
+    x.lineTo(k * 32 + 16, h);
+    x.lineTo(k * 32 + 16 + h * .6, 0);
+    x.lineTo(k * 32 + h * .6, 0);
+    x.fill();
+  }
 };
 const ribs = (x, w, h) => {
   x.fillStyle = '#3b4640';
@@ -95,6 +109,26 @@ export class LooseThings {
       box: [at(new THREE.BoxGeometry(.48, .38, .4), .19), mat(pic(64, 64, card))],
       cone: [cone, mat(pic(8, 64, stripes), { side: THREE.DoubleSide })],
       bin: [bin, mat(pic(128, 64, ribs), { roughness: .6, side: THREE.DoubleSide })],
+      barrier: [
+        mergeGeometries(
+          [
+            [1, .2, .03, 0, .8, 0],
+            [1, .16, .03, 0, .42, 0],
+            ...[-.44, .44].flatMap((x) => [
+              [.05, .95, .04, x, .475, 0],
+              [.05, .05, .5, x, .025, 0],
+            ]),
+          ].map(([w, h, d, x, y, z]) => {
+            const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+            if (w < .1) {
+              const u = g.attributes.uv;
+              for (let k = 0; k < u.count; k++) u.setXY(k, .14, .5);
+            }
+            return g;
+          }),
+        ),
+        mat(pic(256, 40, boards)),
+      ],
     };
     for (const [k, [g, m]] of Object.entries(many)) {
       const n = THINGS.filter((o) => o.kind === k).length,
@@ -205,6 +239,10 @@ export class LooseThings {
           if (o.spin) this.M.multiply(this.T.makeRotationY(-o.spin));
         }
       } /* on its side across the way it went, and rolling */
+      else if (was.kind === 'barrier') {
+        this.M.makeRotationY(o.a ?? 0);
+        if (tip) this.M.multiply(this.T.makeRotationX(flat));
+      } /* a barrier goes flat on its face */
       else {
         this.M.makeRotationY(o.a ?? 0);
         if (o.h > .02) this.M.multiply(this.T.makeRotationX(o.spin ?? 0));

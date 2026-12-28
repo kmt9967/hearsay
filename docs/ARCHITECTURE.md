@@ -38,7 +38,10 @@ The same core runs in three places: in the browser, in `npm test`, and in the sc
 | Traffic and crowds | `roads.js`, `traffic.js`, `motorists.js`, `walkers.js`, `crowd.js`, `clearance.js` | Lights and stop signs, drivers, passers-by, people as solid bodies |
 | Vehicles | `fleet.js`, `chassis.js`, `ride.js`, `roll.js` | Twenty kinds of vehicle, a tyre model with weight transfer, two-wheelers that lean, rollovers, damage |
 | Bodies and things | `body.js`, `loose.js` | Jumps, vaults, falls, tumbles; bins and crates that fly |
-| Extras | `outings.js`, `wardrobe.js`, `weather.js` | Time trials, postcards, clothes and haircuts, weather |
+| Daily life | `commute.js`, `atwork.js`, `calls.js`, `crew.js`, `strollers.js`, `bus.js`, `doorsteps.js`, `halls.js`, `signals.js` | Driving to work, news told at work, friends who call, the building site, people out walking, the bus, front doors, the doors of the big buildings, WALK signs |
+| Places that work | `homes.js`, `living.js`, `shops.js`, `booths.js`, `parking.js`, `decks.js`, `keep.js`, `fuel.js`, `forecourt.js` | Houses to enter and rent, shops, the car park, cars you own, petrol |
+| The sea and the street | `bay.js`, `sea.js`, `puddles.js`, `fixtures.js`, `seats.js`, `steps.js`, `doors.js` | Swimming, splashes, things at the kerb that give way, benches, stairs, ways into a vehicle |
+| Extras | `outings.js`, `wardrobe.js`, `weather.js`, `pool.js`, `tunes.js`, `pianist.js` | Time trials, postcards, clothes and haircuts, weather, pool, music you can ask for |
 
 ## One frame
 

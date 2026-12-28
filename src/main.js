@@ -1,4 +1,5 @@
 // Joins the simulation to the screen: modes, the frame loop, saving and the first steps of a new game.
+import { pocketed } from './core/shops.js';
 import { Chatter } from './audio/chatter.js';
 import { found } from './core/speech.js';
 import { Sound } from './audio/audio.js';
@@ -14,12 +15,15 @@ import { Input, codeOf, keyName } from './input.js';
 import { Touch, touchy } from './ui/touch.js';
 import { QUALITY, suggest } from './render/assets.js';
 import { View } from './render/view.js';
+import { Gearbox } from './render/gearbox.js';
+import { isTwo } from './core/ride.js';
 import { $, first } from './ui/dom.js';
 import { Hud } from './ui/hud.js';
 import { Notebook } from './ui/notebook.js';
 import { Shop } from './ui/shop.js';
 import { ROOMS } from './core/rooms.js';
 import { TRIALS, medalOf, trialTarget } from './core/outings.js';
+import { inFrame, score } from './core/pool.js';
 import { Screens } from './ui/screens.js';
 import { Talk } from './ui/talk.js';
 
@@ -102,6 +106,8 @@ class App {
     this.options = options;
     this.sound = new Sound(this.options);
     this.chatter = new Chatter(this);
+    this.gearbox = new Gearbox();
+    this.signal = { car: null, side: 0, hazard: false, armed: false };
     this.view = view;
     this.input = new Input($('#view'), this.options, (name, n) => this.press(name, n));
     if (touchy()) this.touch = new Touch(this, this.input);
@@ -134,9 +140,16 @@ class App {
         this.hud.toast(this.view.debug.toggle() ? 'Collision outlines on (F9 to hide).' : 'Collision outlines off.');
       }
     });
-    this.toTitle();
+  }
+  /** The first picture, once everything it needs is on the graphics card. */
+  async open(progress) {
+    const t = performance.now() / 1000;
+    this.view.orbit((this.opened = t));
+    await this.view.warm(this.game, t, progress);
+    this.opened = performance.now() / 1000;
+    this.mode('title');
     this.last = performance.now();
-    requestAnimationFrame((t) => this.frame(t));
+    requestAnimationFrame((n) => this.frame(n));
   }
   backdrop() {
     const g = new Game(5);
@@ -253,10 +266,85 @@ class App {
     }
   }
 
+  /** Indicators and hazards on the car you drive. Left is 1 (the car's left, as motors.js has it). A second press of the same side cancels it. */
+  indicate(name) {
+    const p = this.game.state.player,
+      c = p.car && this.game.car(p.car),
+      k = this.signal;
+    if (!c || isTwo(c)) return;
+    if (name === 'hazard') k.hazard = !k.hazard;
+    else {
+      const side = name === 'sigl' ? 1 : -1;
+      k.side = k.side === side ? 0 : side;
+      k.armed = false;
+    }
+    this.sound.play('click');
+  }
+  /** Each picture, for what the car shows and sounds like: the gearbox and revs, the indicators cancelling as the wheel comes back, the brake. */
+  drive(dt) {
+    const p = this.game.state.player,
+      c = p.car && this.game.car(p.car),
+      k = this.signal,
+      cars = this.view.cars;
+    if (!c || c.id !== k.car) Object.assign(k, { car: c?.id ?? null, side: 0, hazard: false, armed: false }); // a car you get out of keeps nothing on
+    const { z } = this.input.move();
+    this.gearbox.update(this.now === 'play' ? c : null, c ? -z : 0, dt);
+    this.sound.gearbox = this.gearbox;
+    if (c && k.side) {
+      const turned = (c.steer ?? 0) * k.side;
+      if (turned > .25) k.armed = true;
+      else if (k.armed && turned < .06) {
+        k.side = 0;
+        k.armed = false;
+      }
+    } // the cam behind the wheel knocks it off as you straighten up
+    if (cars) {
+      cars.signal = c ? k : null;
+      cars.brake = !!c && this.input.move().z > .3 && (c.v ?? 0) > .2;
+      /* the foot brake; the handbrake lights nothing */ const on = cars.blinking;
+      if (on !== this.blinked) {
+        this.blinked = on;
+        if (c && (k.side || k.hazard)) this.sound.play('tick', on ? 1 : 0);
+      }
+    }
+  }
+
+  /** Something out of your pockets: the best of what is there, or the one the notebook names. */
+  pocket(k) {
+    if (this.game.use(k)) return true;
+    const p = this.game.state.player;
+    if (!p.car && !p.snack)
+      this.hud.toast(
+        !pocketed(p)
+          ? 'Your pockets are empty. The grocery, the chemist and the petrol station sell things you can carry.'
+          : 'You do not need anything just now.',
+      );
+    this.sound.play('close');
+    return false;
+  }
+  torch() {
+    const p = this.game.state.player;
+    if (!p.keeps?.torch) return this.hud.toast('You have no torch. Brightwave Electrical on the Avenue sells them.');
+    p.light = !p.light;
+    this.sound.play('tick', p.light ? 1 : 0);
+  }
+
+  brolly() {
+    const p = this.game.state.player;
+    if (!p.keeps?.umbrella) return this.hud.toast('You have no umbrella. Freshway Grocery has a stand of them by the door.');
+    p.brolly = p.brolly === false;
+    this.sound.play('tick', p.brolly ? 1 : 0);
+    this.hud.toast(p.brolly ? 'Your umbrella opens by itself when it rains.' : 'You leave your umbrella closed.');
+  }
+
   press(name, n) {
     const m = this.now;
     if (m === 'play') {
-      if (name === 'horn') {
+      if (name === 'sigl' || name === 'sigr' || name === 'hazard') this.indicate(name);
+      else if (name === 'bag') this.pocket();
+      else if (name === 'torch') this.torch();
+      else if (name === 'brolly') this.brolly();
+      else if (name === 'horn') {
         const c = this.game.state.player.car && this.game.car(this.game.state.player.car);
         if (c) {
           this.sound.town?.horn(c.x, c.z);
@@ -280,7 +368,7 @@ class App {
       else if (name === 'back') this.mode('play');
       else if (name === 'act' && document.activeElement?.tagName !== 'BUTTON') this.talk.choose();
     } else if (m === 'shop') {
-      if (name === 'back') this.mode('play');
+      if (name === 'back') this.shop.leave();
       else if (name === 'up' || name === 'down') this.shop.step(name === 'up' ? -1 : 1);
       else if (name === 'step') this.shop.step(n);
       else if (name === 'act' && document.activeElement?.tagName !== 'BUTTON') this.shop.step(1);
@@ -330,6 +418,7 @@ class App {
     return lanternNight(this.game.hour(), this.game.day()) && !this.game.state.night?.spoke;
   }
   goal() {
+    if (inFrame(this.game.state, 'you')) return null;
     const gate = trialTarget(this.game.state);
     if (gate) return gate;
     const job = this.game.jobs.target();
@@ -340,6 +429,8 @@ class App {
     return s.who ? this.whereIs(s.who) : null;
   }
   task() {
+    const frame = score(this.game.state);
+    if (frame) return frame;
     const j = this.game.state.job,
       run = this.game.state.trial;
     if (run) {
@@ -427,7 +518,13 @@ class App {
       }
       if (this.now === 'title') continue;
       this.hud.hear(e);
+      if (e.type === 'caught' || e.type === 'blackout')
+        this.view.snap = true; /* you wake somewhere else: cut there, not a flight through the houses between */
       if (e.type === 'crash' && e.mine) this.view.jolt(Math.min(1, e.v / 16));
+      if (e.type === 'ate' && /coffee|pint|milkshake/.test(e.what) && this.view.people) {
+        this.view.people.cupOn?.removeFromParent();
+        this.view.people.meal = { t0: performance.now() / 1000, room: e.room };
+      } // a cup in your hand for a few sips
       if (e.type === 'crash' && this.view.cars?.smoke)
         this.view.cars.smoke.dust({ x: e.x, y: .3, z: e.z }, Math.min(1, e.v / 18)); // dust and grit where they met
       if (e.type === 'crash' && e.v > 6.5)
@@ -437,6 +534,9 @@ class App {
       if (
         e.type === 'slept' ||
         e.type === 'leased' ||
+        e.type === 'gothome' ||
+        e.type === 'evicted' ||
+        e.type === 'safe' ||
         e.type === 'card' ||
         (e.type === 'trial' && e.what === 'done') ||
         (e.type === 'look' && e.cost)
@@ -514,12 +614,26 @@ class App {
     this.last = t;
     if (dt <= 0) return;
     const { game, view, input } = this;
+    const table = this.now === 'play' && inFrame(game.state, 'you');
+    input.fine = table ? .32 : 1;
     input.poll(dt);
     this.touch?.update();
     if (this.now === 'play') {
-      game.update(dt * this.options.speed, (this.auto && this.steer()) || input.forGame(!!game.state.player.car));
-      this.hud.hold(dt, !!input.held.act || this.options.tap);
-      this.events();
+      game.update(
+        dt * this.options.speed,
+        table
+          ? input.forTable(dt, this.hud.holding?.id === 'cue:draw' || !!input.held.brake)
+          : (this.auto && this.steer()) || input.forGame(!!game.state.player.car),
+      );
+      this.hud.hold(
+        Math.min(
+          .5,
+          ms / 1000,
+        ) /* real time: at under ten pictures a second dt falls short, and a press of a second took three */,
+        !!input.held.act || !!input.held.digit || this.options.tap,
+      );
+      /* a long press on a number counts as one on E: it let go at once */ this.events();
+      this.drive(dt);
       if ((this.clock = (this.clock ?? 0) + dt) > 20) {
         this.clock = 0;
         this.save();
@@ -555,17 +669,25 @@ async function start() {
   screen.hidden = false;
   screen.className = 'loading';
   screen.innerHTML = '<h1>Hearsay</h1><div class="bar"><i></i></div><p>Opening the town</p>';
+  const late = setTimeout(() => {
+    if (screen.className === 'loading')
+      screen.querySelector('p').textContent = 'Still opening the town. This computer is running slowly just now.';
+  }, 12000); /* a laptop that has cut its own speed takes 20 to 30 s over what takes 8, and the bar hardly moves */
   try {
-    const view = await View.make($('#view'), options, (k) => {
-      const bar = screen.querySelector('i');
-      if (bar) bar.style.width = `${k * 100}%`;
-    });
-    screen.className = '';
-    screen.textContent = '';
-    window.hearsay = new App(options, view);
+    const bar = screen.querySelector('i'),
+      show = (k) => {
+        bar.style.width = `${k * 100}%`;
+      },
+      view = await View.make($('#view'), options, (k) => show(k * .6));
+    await new Promise((r) => setTimeout(r));
+    const app = new App(options, view);
+    await app.open((k) => show(.65 + k * .35));
+    screen.className = screen.className === 'loading' ? '' : screen.className;
+    window.hearsay = app;
     window.hearsay.solids = { SOLIDS };
     window.hearsay.ground = groundAt;
     document.body.classList.add('ready');
+    clearTimeout(late);
     try {
       if (sessionStorage.getItem('hearsay.carryOn')) {
         sessionStorage.removeItem('hearsay.carryOn');

@@ -28,7 +28,11 @@ export const MIX = [
   'muscle',
 ];
 /** Parked cars and traffic take their kind from their number; the story's own cars keep theirs. */
-export const kindOf = (c) => c.kind ?? OWNED[c.id] ?? (/^[tp]\d/.test(c.id) ? MIX[+c.id.slice(1) % MIX.length] : 'saloon');
+export const kindOf = (c) =>
+  c.kind ??
+  KINDS.get(c.id) ??
+  (KINDS.set(c.id, OWNED[c.id] ?? (/^[tp]\d/.test(c.id) ? MIX[+c.id.slice(1) % MIX.length] : 'saloon')), KINDS.get(c.id));
+const KINDS = new Map(); // by id, asked for thousands of times a second
 
 //            power  top  brake steer grip  mass  length width
 const T = {
@@ -45,6 +49,7 @@ const T = {
   scout: [6.5, 18, 8.5, 2.3, 5, 1750, 4.3, 1.9],
   wagon: [7, 19.5, 9, 2.4, 6, 1700, 5.2, 1.85],
   boxtruck: [4.8, 15.5, 6.5, 1.8, 5, 4000, 5.6, 2.3],
+  bus: [6, 16, 6.5, 1.9, 5.5, 7200, 8, 2.35],
   hatch: [7.5, 19.5, 9, 2.8, 6.5, 1100, 3.95, 1.72],
   roadbike: [9, 32, 10, 2.6, 7, 230, 2.1, .8],
   sport: [11, 38, 11, 2.6, 7.5, 210, 2.14, .8],
@@ -93,9 +98,15 @@ export function rounds(c) {
 }
 /** Half the width and half the length of the body, for pushing people out of it. */
 export const half = (c) => {
-  const h = HANDLING[kindOf(c)] ?? HANDLING.saloon;
-  return { w: h.width / 2 + .02, d: h.length / 2 };
+  const k = kindOf(c);
+  let v = HALF.get(k);
+  if (!v) {
+    const h = HANDLING[k] ?? HANDLING.saloon;
+    HALF.set(k, (v = Object.freeze({ w: h.width / 2 + .02, d: h.length / 2 })));
+  }
+  return v;
 };
+const HALF = new Map();
 
 /** Where a knock lands on a car: [front, back, left, right], from the push it got (dx, dz) and its heading. */
 export function dent(c, dx, dz, amount) {

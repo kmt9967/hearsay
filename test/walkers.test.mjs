@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/core/game.js';
-import { inWall, groundAt } from '../src/core/city.js';
+import { openFloor } from '../src/core/halls.js';
+import { inWall, groundAt, roomAt } from '../src/core/city.js';
 import { witness } from '../src/core/mind.js';
 import { COUNT, MODELS } from '../src/core/walkers.js';
 
@@ -18,7 +19,7 @@ const run = (g, sec, input = {}) => {
 test('twenty passers-by, each their own: looks, voices and paces vary, and the same game gives the same people', () => {
   const a = new Game(3),
     b = new Game(3),
-    w = a.state.walkers;
+    w = a.state.walkers.filter((q) => !q.local);
   assert.equal(w.length, COUNT);
   assert.equal(new Set(w.map((x) => x.model)).size, MODELS.length);
   assert.ok(new Set(w.map((x) => x.voice)).size === 4);
@@ -75,7 +76,7 @@ test('nobody stands stuck, and nobody walks into a wall, over a long day', () =>
           still[w.id] = null;
           continue;
         }
-        assert.ok(!inWall(w, .05), `seed ${seed}: ${w.id} in a wall at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`);
+        assert.ok(!inWall(w, .05) || openFloor(w), `seed ${seed}: ${w.id} in a wall at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`);
         if (w.wait > 0) waited = true;
         const busy = w.path?.length && !(w.wait > 0) && !(w.chat > 0) && !(w.stare > 0) && !(w.down > 0);
         const o = still[w.id];
@@ -101,8 +102,17 @@ test('rain sends them indoors', () => {
     g.weather = () => ({ kind: rain ? 'rain' : 'clear', rain: rain ? 1 : 0, fog: 0, view: rain ? .7 : 1 });
     until(g, 10);
     run(g, 60);
-    return g.state.walkers.filter((w) => w.inside || ['cafe', 'bar', 'tailor', 'press', 'clinic'].includes(w.goal)).length;
-  };
+    if (rain)
+      assert.deepEqual(
+        g.state.walkers.filter((w) => /^bench/.test(w.goal ?? '')).map((w) => w.id),
+        [],
+        'off to sit on a bench in the rain',
+      );
+    return g.state.walkers.filter(
+      (w) =>
+        w.inside || ['cafe', 'bar', 'tailor', 'press', 'clinic', 'diner', 'grocer', 'grand', 'outfit', 'catch'].includes(w.goal),
+    ).length;
+  }; /* the doors they run to on both sides of town */
   const dry = count(false),
     wet = count(true);
   assert.ok(wet > dry + 4, `${wet} under a roof in the rain, ${dry} in the dry`);
@@ -145,7 +155,9 @@ test('walking into a passer-by: a brush is excused, a charge knocks them down, a
     assert.ok(w.down > 0, 'a charge puts them down');
     assert.ok(!Object.values(s.facts).some((f) => f.kind === 'shove' && +f.id.slice(1) >= facts), 'the first one is an accident');
     run(g, 5);
-    const v = s.walkers.find((x) => x !== w && !x.inside);
+    const v = s.walkers.find(
+      (x) => x !== w && !x.inside && !roomAt(x.x, x.z),
+    ); /* out in the street, not in a shop, where the game lets you in only by the door */
     Object.assign(v, { path: null, chat: 999, stare: 0, sit: null });
     Object.assign(s.player, { x: v.x - .8, z: v.z, vx: 7.5, vz: 0, move: null });
     for (let k = 0; k < 10 && !(v.down > 0); k++) {
@@ -241,5 +253,36 @@ test('saved and loaded with the rest; an older save gets its passers-by', () => 
   const old = JSON.parse(g.save());
   delete old.walkers;
   const c = Game.load(JSON.stringify(old));
-  assert.equal(c.state.walkers.length, COUNT);
+  assert.equal(c.state.walkers.filter((w) => !w.local).length, COUNT);
+});
+
+test('walking along the pavement past a car that is pulling in: nobody stops for it, and it is not kept waiting', () => {
+  const g = new Game(3),
+    s = g.state;
+  s.t = 11 * HOUR;
+  g.step(1 / 30, {});
+  const w = s.walkers.find((q) => !q.inside && !q.house && !q.drive);
+  s.walkers = [w];
+  Object.assign(s.player, { x: 300, z: 45 });
+  const H = { x: 121.4, z: 133.1 };
+  Object.assign(w, {
+    ...H,
+    goal: 'way3',
+    want: { key: 'way3', to: { x: 133.2, z: 133.2 } },
+    path: [{ x: 133.2, z: 133.2 }],
+    stay: 0,
+    wait: 0,
+    sit: null,
+    inside: false,
+  });
+  const c = s.traffic[0];
+  s.traffic = [c];
+  const hold = () => Object.assign(c, { i: 3, j: 3, d: 2, u: 15, x: 123, z: 134.6, a: -Math.PI / 2, v: 0, kept: 9 });
+  hold();
+  const from = w.x;
+  for (let k = 0; k < 90; k++) {
+    g.step(1 / 30, {});
+    hold();
+  }
+  assert.ok(w.x - from > 1.5, `${(w.x - from).toFixed(2)} m along the pavement in three seconds`);
 });

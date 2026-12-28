@@ -1,7 +1,11 @@
 // The town you hear: steps on stone, gravel, grass and planks, passing cars, doors, weather, birds, the shore and the shops.
 // Everything here is made live from oscillators and noise, and placed where it happens.
+import { kindOf } from '../core/fleet.js';
 import { blockRect, BLOCK, DEPTH, DOORS, PITCH, PLACES, ROAD, SHORE } from '../core/city.js';
+import { depthAt, inBay } from '../core/bay.js';
 import { CAST } from '../core/cast.js';
+import { lightning } from '../core/weather.js';
+import { JUKE, STOOL, playing, tuneOf } from '../core/tunes.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a),
   clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
@@ -11,6 +15,7 @@ const park = blockRect(...PLACES.lantern.at),
   within = (p, r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
 /** What is underfoot: grass, wood, road or stone. */
 export function surface(p) {
+  if (inBay(p.x, p.z)) return depthAt(p.x, p.z) > .04 ? 'sea' : 'sand';
   if (within(p, park)) return 'grass';
   if (PIERS.some((r) => within(p, r)) || p.z > SHORE - 4) return 'wood';
   const u = ((p.x % PITCH) + PITCH) % PITCH,
@@ -108,6 +113,14 @@ export class Town {
     if (kind === 'grass') {
       s.burst({ freq: 900 * k, len: .12, gain: .07 * g, q: .6, bus: b });
       s.burst({ at: .05, freq: 2600 * k, len: .07, gain: .025 * g, q: .6, bus: b });
+    } else if (kind === 'sand') {
+      s.burst({ freq: 620 * k, len: .13, gain: .1 * g, q: .5, bus: b, swell: .02 });
+      s.burst({ at: .06, freq: 1900 * k, len: .09, gain: .02 * g, q: .5, bus: b });
+      return;
+    } else if (kind === 'sea') {
+      s.burst({ freq: 540 * k, len: .26, gain: .17 * g, type: 'lowpass', bus: b, swell: .03 });
+      s.burst({ at: .05, freq: 1700 * k, len: .34, gain: .07 * g, q: .6, bus: b, swell: .05 });
+      return;
     } else if (kind === 'wood') {
       s.burst({ freq: 170 * k, len: .11, gain: .34 * g, type: 'lowpass', bus: b });
       s.tone(118 * k, { len: .09, gain: .09 * g, bus: b, attack: .002 });
@@ -120,13 +133,157 @@ export class Town {
     }
     if (wet > .3 && kind !== 'wood') s.burst({ at: .02, freq: 3200 * k, len: .09, gain: .05 * g * wet, q: .5, bus: b });
   }
-  thunder() {
+  /** Pool balls: off the cue, against each other, off a cushion, and down a pocket. */
+  knock(what, x, z, v) {
+    const s = this.s;
+    if (!s.ctx) return;
+    const b = this.spot(x, z, 1.8, 1),
+      g = clamp(v / 2.6, .06, 1);
+    if (what === 'cue') {
+      s.burst({ freq: 1500, len: .03, gain: .3 * g + .05, q: 2, bus: b });
+      s.tone(620, { len: .05, gain: .06 * g + .02, type: 'triangle', bus: b, attack: .001 });
+    } else if (what === 'click') {
+      s.tone(3100 + rnd(-120, 120), { len: .035, gain: .13 * g, bus: b, attack: .001 });
+      s.tone(5300, { len: .018, gain: .05 * g, bus: b, attack: .001 });
+      s.burst({ freq: 3800, len: .014, gain: .2 * g, q: 1.4, bus: b });
+    } else if (what === 'rail') s.burst({ freq: 190, len: .09, gain: .32 * g, type: 'lowpass', bus: b });
+    else {
+      s.burst({ freq: 300, len: .1, gain: .35, type: 'lowpass', bus: b });
+      for (const at of [.12, .2, .3, .43]) s.burst({ at, freq: 420 - at * 300, len: .06, gain: .12, q: 2, bus: b });
+    }
+  }
+  /** A handful of people clapping, each at their own pace, and tailing off. */
+  claps(n) {
+    const s = this.s,
+      at = STOOL,
+      st = this.deck?.f;
+    if (!st) return;
+    const c = s.ctx,
+      p = c.createPanner();
+    p.panningModel = 'equalpower';
+    p.refDistance = 4;
+    p.rolloffFactor = 1.1;
+    p.positionX.value = at.x;
+    p.positionY.value = 1.2;
+    p.positionZ.value = at.z;
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = st.frequency.value;
+    f.connect(p).connect(s.fx);
+    for (let k = 0; k < Math.min(6, n); k++) {
+      const pace = rnd(.2, .29),
+        last = rnd(1.4, 2.6),
+        pitch = rnd(900, 1700),
+        soft = rnd(.5, 1);
+      for (let t = rnd(0, .35); t < last; t += pace * rnd(.93, 1.07))
+        s.burst({
+          at: t,
+          freq: pitch * rnd(.94, 1.06),
+          len: .035,
+          gain: .16 * soft * Math.min(1, (last - t) * 1.6),
+          q: 1.1,
+          bus: f,
+        });
+    }
+    setTimeout(() => p.disconnect(), 4000);
+  }
+  /** The jukebox and the piano: the notes of what is on, a moment ahead, from where they stand; from the street, only what comes through the wall. */
+  tunes(game, ear) {
+    const st = game.state,
+      s = this.s,
+      c = s.ctx,
+      u = playing(st),
+      key = u && `${u.k}${u.t0}`;
+    this.on = u;
+    const k = (this.deck ??= (() => {
+        const g = c.createGain(),
+          f = c.createBiquadFilter(),
+          p = c.createPanner();
+        f.type = 'lowpass';
+        p.panningModel = 'equalpower';
+        p.refDistance = 5;
+        p.rolloffFactor = 1.1;
+        g.connect(f).connect(p).connect(s.fx);
+        return { g, f, p, key: null, n: 0 };
+      })()),
+      now = c.currentTime;
+    if (key !== k.key) {
+      k.key = key;
+      k.g.gain.cancelScheduledValues(now);
+      if (!u) {
+        k.g.gain.setTargetAtTime(0, now, .12);
+        return;
+      }
+      k.g.gain.setValueAtTime(1, now);
+      k.n = 0;
+      const at = u.room === 'bar' ? JUKE : STOOL,
+        T = tuneOf(u.k).notes,
+        t0 = st.t - u.t0;
+      while (k.n < T.length && T[k.n][0] < t0 - .05) k.n++;
+      k.p.positionX.value = at.x;
+      k.p.positionY.value = 1.1;
+      k.p.positionZ.value = at.z;
+    }
+    if (!u) return;
+    const T = tuneOf(u.k).notes,
+      t = st.t - u.t0,
+      inside = st.player.room === u.room,
+      speed = s.options.speed || 1;
+    k.f.frequency.setTargetAtTime(inside ? 9000 : 520, now, .15);
+    for (; k.n < T.length && T[k.n][0] < t + .16; k.n++) {
+      const [at, m, len, g, part] = T[k.n],
+        w = Math.max(0, (at - t) / speed);
+      if (t - at > .3) continue;
+      if (u.room === 'grand') {
+        if (part !== 'brush') this.key(m, w, len, g * (part === 'lead' ? .16 : part === 'bass' ? .13 : .055), k.g);
+      } else this.juke(part, m, w, len, g, k.g);
+    }
+  }
+  /** One key of a piano: a struck string and its overtones, the higher the shorter. */
+  key(m, at, len, g, bus) {
+    const f = hz(m),
+      L = Math.min(3.2, Math.max(.5, len) + 1.6 * 2 ** ((60 - m) / 18));
+    for (const [r, a, d] of [
+      [1, 1, 1],
+      [2.003, .42, .7],
+      [3.01, .2, .5],
+      [4.03, .1, .35],
+    ])
+      this.s.tone(f * r, { at, len: L * d, gain: g * a, type: r === 1 ? 'triangle' : 'sine', bus, attack: .003 });
+    this.s.burst({ at, freq: Math.min(4200, f * 5), len: .02, gain: g * .5, bus });
+  }
+  /** The band on the records: a reed over the top, a plucked bass, a soft electric piano and brushes. */
+  juke(part, m, at, len, g, bus) {
+    const s = this.s,
+      f = hz(m);
+    if (part === 'lead') {
+      s.tone(f, { at, len: len + .12, gain: .085 * g, type: 'sawtooth', bus: this.reed(bus), attack: .035 });
+      s.tone(f * 1.004, { at, len: len + .1, gain: .05 * g, type: 'triangle', bus, attack: .03 });
+    } else if (part === 'bass') {
+      s.tone(f, { at, len: Math.min(1.4, len + .25), gain: .2 * g, type: 'triangle', bus, attack: .006 });
+      s.burst({ at, freq: 420, len: .025, gain: .09 * g, bus });
+    } else if (part === 'chord') {
+      s.tone(f, { at, len: len + .35, gain: .032 * g, bus, attack: .005 });
+      s.tone(f * 2, { at, len: len + .1, gain: .012 * g, bus, attack: .003 });
+    } else s.burst({ at, freq: 6200, len: .07, gain: .05 * g, type: 'highpass', bus, swell: .01 });
+  }
+  /** Takes the edge off the reed. */
+  reed(bus) {
+    if (!this.soft) {
+      const f = (this.soft = this.s.ctx.createBiquadFilter());
+      f.type = 'lowpass';
+      f.frequency.value = 1900;
+      f.Q.value = .8;
+      f.connect(bus);
+    }
+    return this.soft;
+  }
+  thunder(near = Math.random()) {
     const c = this.s.ctx,
       t = c.currentTime,
       n = c.createBufferSource(),
       f = c.createBiquadFilter(),
       g = c.createGain(),
-      near = Math.random(),
       len = rnd(3.5, 6.5);
     n.buffer = this.s.noise;
     n.loop = true;
@@ -240,6 +397,60 @@ export class Town {
       m.rg.gain.setTargetAtTime(v * .012, t, .12);
     }
   }
+  /** The siren of the nearest patrol car or ambulance on a call: the car's rises and falls, the ambulance has two notes. */
+  call(list, ear) {
+    const c = this.s.ctx,
+      t = c.currentTime;
+    let q = null,
+      best = 130;
+    for (const o of list)
+      if (o.call > 0) {
+        const d = Math.hypot(o.x - ear.x, o.z - ear.z);
+        if (d < best) {
+          best = d;
+          q = o;
+        }
+      }
+    if (!this.hoot) {
+      if (!q) return;
+      const o = c.createOscillator(),
+        o2 = c.createOscillator(),
+        f = c.createBiquadFilter(),
+        g = c.createGain(),
+        p = c.createPanner();
+      o.type = 'sawtooth';
+      o2.type = 'triangle';
+      f.type = 'bandpass';
+      f.frequency.value = 950;
+      f.Q.value = .7;
+      g.gain.value = 0;
+      p.panningModel = 'equalpower';
+      p.refDistance = 9;
+      p.rolloffFactor = 1.3;
+      p.positionY.value = 2;
+      o.connect(f);
+      o2.connect(f);
+      f.connect(g).connect(p).connect(this.s.fx);
+      o.start();
+      o2.start();
+      this.hoot = { o, o2, g, p, id: null };
+    }
+    const w = this.hoot;
+    if (!q) {
+      w.g.gain.setTargetAtTime(0, t, .5);
+      w.id = null;
+      return;
+    }
+    const two = kindOf(q) === 'ambulance',
+      hz = two ? (t % 1.3 < .65 ? 640 : 480) : 620 + 300 * Math.sin(t * 1.25),
+      k = w.id === q.id ? .08 : .001;
+    w.id = q.id;
+    w.p.positionX.setTargetAtTime(q.x, t, k);
+    w.p.positionZ.setTargetAtTime(q.z, t, k);
+    w.o.frequency.setTargetAtTime(hz, t, two ? .015 : .08);
+    w.o2.frequency.setTargetAtTime(hz * 1.004, t, two ? .015 : .08);
+    w.g.gain.setTargetAtTime(.11, t, .3);
+  }
   /** The wardens' hand siren, wound up at their post while they are after you. */
   siren(on) {
     const c = this.s.ctx,
@@ -302,7 +513,14 @@ export class Town {
     if (due('owl', 14, 40) && (h > 22 || h < 4) && shore < .4) this.owl(...around(35));
     if (due('wave', 1.6, 4.2) && shore > .1) {
       const b = this.spot(ear.x + rnd(-18, 18), SHORE + 2, 9, 0);
-      s.burst({ freq: rnd(380, 700), len: rnd(.7, 1.5), gain: .32, type: 'lowpass', bus: b, swell: .25 });
+      s.burst({
+        freq: rnd(380, 700),
+        len: rnd(.7, 1.5),
+        gain: .24 + .34 * (sky.sea ?? .2),
+        type: 'lowpass',
+        bus: b,
+        swell: .25,
+      });
       if (Math.random() < .4) s.burst({ at: .4, freq: 2400, len: .7, gain: .04, q: .5, bus: b, swell: .2 });
     }
     if (due('buoy', 6, 13) && shore > .05) {
@@ -317,7 +535,13 @@ export class Town {
       const b = this.spot(60, SHORE + 120, 40, 4);
       for (const f of [98, 147]) s.tone(f, { len: 3, gain: .12, type: 'sawtooth', bus: b, attack: .3 });
     }
-    if (due('boom', 16, 50) && sky.rain > .6) this.thunder();
+    {
+      const L = lightning(st.seed, st.t);
+      if (L && L.n !== this.struck && L.age > L.far / 343) {
+        this.struck = L.n;
+        if (playing) this.thunder(L.near);
+      }
+    } // as long after the flash as sound takes to come from there
     if (due('gust', 3, 9)) this.gust = rnd(.2, 1) * (.4 + sky.rain * .9 + shore * .4);
     // shops and workshops at the hours they work
     for (const q of BEDS) {
@@ -329,8 +553,9 @@ export class Town {
         q.make(this, this.spot(d.x, d.z + (PLACES[q.id].door === 's' ? -3 : 3), 3.2));
       }
     }
+    this.tunes(game, ear);
     const bar = DOORS.bar;
-    if (h > 18 && Math.hypot(bar.x - ear.x, bar.z - ear.z) < 40 && (this.reel = (this.reel ?? 0) - dt) < 0) {
+    if (h > 18 && !this.on && Math.hypot(bar.x - ear.x, bar.z - ear.z) < 40 && (this.reel = (this.reel ?? 0) - dt) < 0) {
       this.reel = .21;
       const n = this.tune++,
         REEL = [74, 78, 81, 78, 74, 78, 81, 83, 79, 83, 86, 83, 81, 78, 76, 73],
@@ -353,9 +578,9 @@ export class Town {
       if (!you.car && !you.hidden) {
         const v = Math.hypot(you.vx, you.vz);
         this.pace = v > .3 ? (this.pace ?? 0) + v * dt : .5;
-        if (this.pace > (v > 4 ? 1.55 : .82)) {
+        if (this.pace > (you.swim ? (you.stroke ? 1.15 : 1.95) : v > 4 ? 1.55 : .82)) {
           this.pace = 0;
-          this.step(surface(you), v > 4 ? 1.2 : .75, s.fx, sky.rain);
+          this.step(surface(you), v > 4 ? 1.2 : .75, s.fx, sky.wet ?? sky.rain);
         }
       }
       people.last.slice(0, CAST.length).forEach((l, i) => {
@@ -375,10 +600,11 @@ export class Town {
         const p = (this.paces[id] = (this.paces[id] ?? Math.random() * .6) + l.s * dt);
         if (p > (l.s > 2.6 ? 1.4 : .78)) {
           this.paces[id] = 0;
-          this.step(surface(l), .6, this.spot(l.x, l.z, 2.2, 0), sky.rain);
+          this.step(surface(l), .6, this.spot(l.x, l.z, 2.2, 0), sky.wet ?? sky.rain);
         }
       });
     }
+    this.call(playing ? st.traffic : [], ear);
     this.traffic(st.traffic, ear);
     this.siren(playing && game.exposure().chased);
   }

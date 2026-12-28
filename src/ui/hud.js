@@ -9,20 +9,28 @@ const SHUT_TEXT = {
   garage: 'Nobody in the workshop.',
   clinic: 'The doctor is out on a call.',
   bar: 'The bar is shut.',
+  chemist: 'The chemist is shut.',
+  electric: 'Brightwave is shut.',
+  kiosk: 'Nobody at the till just now.',
   flat: 'A quiet flat on Linden Court. Nobody lives here yet.',
 };
 import { CAST, JURORS } from '../core/cast.js';
 import { KINDS } from '../core/mind.js';
 import { HEARING, HOUR } from '../core/game.js';
 import { DOORS } from '../core/city.js';
+import { BED, MOVE_ON } from '../core/doorsteps.js';
 import { exchange, ride } from '../core/street.js';
 import { FIXED, manner, MINE, overJob, paperCry, SAY, yours } from '../core/speech.js';
-import { CAUGHT, CHASE, CROWD, HELPED, HURT, LOST, OWN, JACKED, PASSER, STRANGERS } from '../core/words.js';
+import { WATER } from '../core/bay.js';
+import { CAUGHT, CHASE, CROWD, HELPED, HURT, LOST, OWN, HOUSE, JACKED, PASSER, STRANGERS, DAY } from '../core/words.js';
 import { RANK } from '../audio/voices.js';
 import { dist } from '../core/rng.js';
 import { codeOf, keyName } from '../input.js';
 import { $, blame, clock, deed, fill, first, h, list } from './dom.js';
 import { drawMini, inSight } from './map.js';
+import { PEDAL, isTwo } from '../core/ride.js';
+import { LOW, level } from '../core/fuel.js';
+import { kindOf } from '../core/fleet.js';
 
 const LABELS = 9;
 const AREA = {
@@ -51,6 +59,13 @@ export class Hud {
     });
     this.marker = h('div', { class: 'marker' }, h('b'), h('span'));
     $('#labels').append(this.marker);
+    $('#speed').addEventListener('pointerdown', (e) => {
+      const n = e.target.dataset?.sig;
+      if (n && this.app.now === 'play') {
+        e.preventDefault();
+        this.app.indicate(n);
+      }
+    }); // on a phone, tap an arrow
   }
   toast(text, mood = '') {
     const e = h('p', { class: `toast ${mood}` }, text),
@@ -65,11 +80,45 @@ export class Hud {
       (2600 + text.length * 48) * this.app.options.stay,
     );
   }
+  /** Somebody without a name speaks (one of the passers-by). */
+  stranger(w, text, mood = '') {
+    const { sound, options } = this.app,
+      speech = sound.voices.say(w.voice, text, { at: () => ({ x: w.x, y: 1.6, z: w.z }), rank: RANK.CHAT });
+    if (!speech) return null;
+    if (options.subtitles || speech.mime)
+      this.bubbles.set(w.id, {
+        text,
+        mood,
+        w,
+        until: performance.now() + Math.max(1.6, sound.voices.length(w.voice, text) + .5) * 1000 * options.stay,
+      });
+    return speech;
+  }
   /** Somebody in the street speaks. The bubble stays as long as the voice, and `then` follows when they are done. */
+  /** What whoever serves in a room says as you come in. */
+  greet(id, room) {
+    const game = this.app.game,
+      v = game.state.visits?.[room] ?? 1;
+    if (id && game.state.shops?.owe?.[room] && counterLine(id, 'thief'))
+      this.say(id, counterLine(id, 'thief', v), 'bad', 4, RANK.CALL);
+    else if (id && counterLine(id, 'first'))
+      this.say(
+        id,
+        HANDS[id] && id !== 'keep' && game.talk() > .6 && v % 2 === 0
+          ? counterLine(id, 'wary', v >> 1)
+          : (game.state.custom?.[id] ?? 0) >= 3 && v % 2
+            ? (counterLine(id, 'regular', v >> 1) ?? counterLine(id, 'back', v))
+            : counterLine(id, v > 1 ? 'back' : 'first', v),
+        'good',
+        3.4,
+        RANK.CALL,
+      );
+  }
   say(id, text, mood = '', sec = 3.6, rank = RANK.NOTICE, then = null) {
     const { sound, view, options } = this.app,
       at = () => {
-        const sp = HANDS[id] ? ROOMS[HANDS[id].room].staff : roomSpot(this.app.game.state, id),
+        const hand = HANDS[id] && view.people.servers[id]?.at,
+          sp = HANDS[id] ? (hand && !hand.off ? hand : ROOMS[HANDS[id].room].staff) : roomSpot(this.app.game.state, id),
           l = sp ?? view.people.last[CAST.findIndex((p) => p.id === id)];
         return { x: l.x, y: sp?.sit ? 1.1 : 1.6, z: l.z };
       },
@@ -98,6 +147,45 @@ export class Hud {
     });
   }
   /** What people say over a job, if they are there. A voice may come from just inside the door. */
+  /** What happens at the pool table, in a line. */
+  pool(e, sound, cap) {
+    const who = e.name && cap(e.name),
+      paid = e.stake ? ` ${e.stake} coins.` : '';
+    if (e.what === 'start')
+      this.toast(
+        e.who
+          ? `You break. ${who} plays you${e.stake ? ` for ${e.stake}` : ' for nothing'}. Look along the shot.`
+          : 'Look along the shot.',
+      );
+    else if (e.what === 'turn') {
+      const mine = e.who === 'you',
+        why = { 'in off': 'The white went down.', 'nothing hit': 'Nothing hit.', 'wrong ball first': 'Wrong ball first.' }[
+          e.foul
+        ];
+      if (e.note === 'colours') this.toast(`${mine ? 'You are' : `${who} is`} on the ${e.k}s.`);
+      else if (why) this.toast(`${why} ${mine ? 'Your shot.' : `${who} to play.`}`);
+    } else if (e.what === 'won') {
+      this.toast(
+        `${e.why === 'early' ? `${who} put the black down too soon. The frame is yours.` : 'You win the frame.'}${paid && ` You take${paid}`}`,
+        'good',
+      );
+      sound.play('good');
+    } else if (e.what === 'lost') {
+      this.toast(
+        `${e.why === 'early' ? 'You put the black down too soon.' : `${who} wins the frame.`}${paid && ` You pay${paid}`}`,
+        'bad',
+      );
+      sound.play('bad');
+    } else if (e.what === 'drew') this.toast('Time is called on the frame. Nobody wins.');
+    else if (e.what === 'cleared') {
+      this.toast(`Table cleared in ${e.shots} shots.${e.best ? ' Your best yet.' : ''}`, 'good');
+      sound.play('good');
+    } else if (e.what === 'gone') this.toast(`${who} has to go. No money changes hands.`);
+    else if (e.what === 'asked') this.toast('They let you have the table.');
+    else if (e.what === 'left' || e.what === 'quit') {
+      if (e.stake) this.toast(`You leave the frame, and${paid.replace(' coins.', '')} coins with it.`, 'bad');
+    }
+  }
   over(id, what) {
     const text = overJob(id, what),
       { game } = this.app;
@@ -147,6 +235,15 @@ export class Hud {
         else if (e.kind === 'delivery') this.toast('Nobody saw you do it. Good deeds only count when they are seen.');
         return;
       }
+      if (e.kind === 'splash') {
+        this.toast(
+          n
+            ? `You ${deed(e.kind)}. ${cap(list(who))} saw it. A word of apology goes a long way.`
+            : 'You drove through a puddle and soaked somebody. They will tell whoever they meet.',
+          'bad',
+        );
+        return;
+      }
       if (n) {
         this.toast(`You ${deed(e.kind)}. ${cap(list(who))} saw it.`, 'bad');
         sound.play('seen');
@@ -162,7 +259,25 @@ export class Hud {
         this.toast(`You ${deed(e.kind)}. Nobody saw.`, 'good');
         this.mine(MINE.nobody);
       }
-    } else if (e.type === 'gossip') {
+    } else if (e.type === 'ball') sound.town.knock(e.what, e.x, e.z, e.v);
+    else if (e.type === 'tune') {
+      if (e.room === 'bar') sound.play('coin');
+      if (e.by !== 'you' && you.room === e.room)
+        this.toast(e.room === 'bar' ? `Somebody puts “${e.name}” on the jukebox.` : `Leo plays “${e.name}”.`);
+    } else if (e.type === 'leo') this.say('leo', counterLine('leo', e.what, e.n), 'good', 3.4, RANK.CALL);
+    else if (e.type === 'played') {
+      if (e.n) sound.town.claps(e.n);
+      if (e.by === 'you')
+        this.toast(
+          !e.n
+            ? 'You play it through to an empty room.'
+            : e.tip
+              ? `The lobby claps. There are ${e.tip} coins on the lid.`
+              : 'The lobby claps.',
+          e.n ? 'good' : '',
+        );
+    } else if (e.type === 'pool') this.pool(e, sound, cap);
+    else if (e.type === 'gossip') {
       const d = close(e.a);
       if (d > 30) return;
       const near = d < 13;
@@ -322,7 +437,89 @@ export class Hud {
       }
     } else if (e.type === 'skid') sound.play('skid', e.v / 4);
     else if (e.type === 'door') sound.play(e.open ? 'carOpen' : 'carShut');
-    else if (e.type === 'mended') {
+    else if (e.type === 'lowfuel') {
+      if (e.id === game.state.player.car) {
+        sound.play('low');
+        this.toast('Petrol is low. There are pumps by the garage and on the Strip: look for Petrol on the map.', 'bad');
+      }
+    } else if (e.type === 'barrier') {
+      if (Math.hypot(e.x - game.state.player.x, e.z - game.state.player.z) < 25) sound.play('clunk');
+    } else if (e.type === 'ticket') {
+      sound.play('page');
+      this.toast(
+        e.season
+          ? 'Your week’s parking is good here. In you go.'
+          : 'A ticket for the car park. The first hour is free, then a crown for every three, six at most.',
+      );
+    } else if (e.type === 'paidpark') {
+      if (e.pay || e.cleared) sound.play('coin');
+      this.toast(
+        e.cleared
+          ? 'Paid. The car park has nothing against you.'
+          : e.owes
+            ? `Parking: ${e.due} crowns, and you have not got it. ${e.owes} are on the slate.`
+            : e.pay
+              ? `${e.lost ? 'No ticket for this car. ' : ''}Parking: ${e.pay} crown${e.pay > 1 ? 's' : ''}.`
+              : 'Nothing to pay. Mind how you go.',
+        e.owes ? 'bad' : '',
+      );
+    } else if (e.type === 'sent') {
+      sound.play('coin');
+      this.toast(`Bram is sending the lad for your ${e.name}. It will be at ${e.to} before long.`);
+    } else if (e.type === 'brought') {
+      sound.play('good');
+      this.toast(`Your ${e.name} is at the kerb by ${e.to}.`, 'good');
+    } else if (e.type === 'smashed')
+      this.toast(`There has been a smash. Your ${e.name} got as far as it could; look for it on the map.`, 'bad');
+    else if (e.type === 'noroom')
+      this.toast('There is nowhere at the kerb to leave it just now. Move something and ask again.', 'bad');
+    else if (e.type === 'soldcar') {
+      sound.play('coin');
+      this.toast(`Sold, for ${e.pay} crowns.`, 'good');
+    } else if (e.type === 'season') {
+      sound.play('coin');
+      this.toast('A week’s parking. Come and go as you like.', 'good');
+    } else if (e.type === 'tootall') this.toast('The bar says 2.4 metres. This lorry will not go in.', 'bad');
+    else if (e.type === 'snapped') {
+      sound.play('thud');
+      if (e.mine) this.toast('You drove through the barrier. The car park has your number, and will want paying.', 'bad');
+    } else if (e.type === 'dry') {
+      if (e.id === game.state.player.car) {
+        sound.play('cough');
+        this.toast('Out of petrol. Fetch a can from a petrol station, or send for Bram.', 'bad');
+      }
+    } else if (e.type === 'can') {
+      sound.play('coin');
+      this.toast('A can of petrol. Stand by a car that needs it and pour it in.', 'good');
+    } else if (e.type === 'rescued') {
+      sound.play('good');
+      this.toast(
+        e.cost
+          ? `Half an hour later Bram turns up with a can. ${e.cost} crowns.`
+          : 'Half an hour later Bram turns up with a can. "Pay me when you can."',
+      );
+    } else if (e.type === 'nozzle') sound.play(e.up ? 'nozzle' : 'clunk');
+    else if (e.type === 'busdoors') {
+      const d = Math.hypot(e.x - game.state.player.x, e.z - game.state.player.z);
+      if (d < 32) sound.play('busdoor', 1 - d / 34);
+    } else if (e.type === 'waited') this.toast(e.came ? 'Here is the bus.' : 'No bus came.', e.came ? 'good' : 'bad');
+    else if (e.type === 'fare') {
+      sound.play('coin');
+      this.toast(`${e.n} crown, as far as you like.`, '');
+    } else if (e.type === 'busbell') {
+      sound.play('busbell');
+      this.toast(`Stopping at ${e.stop}.`, 'good');
+    } else if (e.type === 'pouring') sound.play('pour', e.can ? .6 : 1);
+    else if (e.type === 'filled') {
+      const l = Math.round(e.litres);
+      if (e.cost > 0) sound.play('till');
+      if (e.why === 'blocked') this.toast('Something is in the way.', 'bad');
+      else if (l >= 1)
+        this.toast(
+          e.can ? `${l} litres from the can.` : `${l} litres of petrol, ${e.cost} crowns.${e.full ? '' : ' You stopped early.'}`,
+          'good',
+        );
+    } else if (e.type === 'mended') {
       sound.play('coin');
       this.toast('Bram knocks the dents out and sees to the engine. Good as new.', 'good');
     } else if (e.type === 'wrecked') {
@@ -332,12 +529,45 @@ export class Hud {
     else if (e.type === 'thud' || e.type === 'bail') sound.play('thud');
     else if (e.type === 'vault' || e.type === 'climb') sound.play('land');
     else if (e.type === 'jump') sound.play('jump');
+    else if (e.type === 'soaked') {
+      sound.play('soaked');
+      this.say(e.id, e.say, 'bad', 2.8, RANK.CALL);
+    } else if (e.type === 'youSoaked') {
+      sound.play('soaked');
+      this.mine(MINE.soaked);
+      if (!this.wetOnce) {
+        this.wetOnce = true;
+        this.toast('A car went through a puddle and soaked you. Keep back from the kerb when it is wet.');
+      }
+    } else if (e.type === 'plunge') {
+      sound.play('plunge', Math.min(1, .35 + e.v / 9));
+      this.app.view.wet?.crown(e.x, WATER, e.z, Math.min(1, e.v / 8));
+    } else if (e.type === 'swim') {
+      if (!this.swamOnce) {
+        this.swamOnce = true;
+        this.toast(
+          'You are out of your depth and swimming. Hold run to strike out; it tires you. The buoys mark how far you can go, and there is a raft.',
+        );
+      }
+    } else if (e.type === 'armsFull') this.toast('You cannot swim with your arms full.');
+    else if (e.type === 'ashore') sound.play('soaked', .5);
+    else if (e.type === 'swimSeen' || e.type === 'dripping') this.say(e.id, e.say, '', 3.2, RANK.CALL);
+    else if (e.type === 'waiting') this.say(e.id, e.say, 'bad', 2.8, RANK.CALL);
     else if (e.type === 'bumped') {
       if (e.level !== 'brush' || e.again || game.state.t % 3 < 1)
         this.say(e.id, e.say, e.level === 'fall' || e.again ? 'bad' : '', 2.2, e.level === 'brush' ? RANK.CHAT : RANK.CALL);
       if (e.level === 'fall') sound.play('thud');
     } else if (e.type === 'knocked') sound.play('thud');
-    else if (e.type === 'blocked') this.toast('No room to open either door here.');
+    else if (e.type === 'blocked')
+      this.toast(
+        game.state.player.car
+          ? 'No room to get out here. Move the vehicle first.'
+          : 'No way to a door you could open. Something is against it.',
+      );
+    else if (e.type === 'halted') {
+      if (e.why === 'blocked') this.toast('Something is in the way of the door.');
+      else if (e.why === 'gone') this.toast('It drove off.');
+    } else if (e.type === 'scuff') sound.play('thud', .3);
     else if (e.type === 'blackout')
       this.toast(
         `You blacked out. You come round in Dr. Osei's clinic two hours later${e.fee ? `, ${e.fee} crowns poorer for the care` : ''}.`,
@@ -358,20 +588,15 @@ export class Hud {
       if (e.cost && by && e.what !== 'hair') this.say(by, counterLine(by, 'sold', game.state.t | 0), 'good', 3, RANK.CALL);
     } else if (e.type === 'inroom') {
       sound.play('chime');
-      const v = game.state.visits?.[e.id] ?? 1;
-      if (e.staff && counterLine(e.staff, 'first'))
-        this.say(
-          e.staff,
-          HANDS[e.staff] && e.staff !== 'keep' && game.talk() > .6 && v % 2 === 0
-            ? counterLine(e.staff, 'wary', v >> 1)
-            : (game.state.custom?.[e.staff] ?? 0) >= 3 && v % 2
-              ? (counterLine(e.staff, 'regular', v >> 1) ?? counterLine(e.staff, 'back', v))
-              : counterLine(e.staff, v > 1 ? 'back' : 'first', v),
-          'good',
-          3.4,
-          RANK.CALL,
-        );
-      else if (SHUT_TEXT[e.id] && !e.staff && !(e.id === 'flat' && game.state.flat)) this.toast(SHUT_TEXT[e.id]);
+      if (e.staff) this.greet(e.staff, e.id);
+      else if (SHUT_TEXT[e.id] && !e.coming && !(e.id === 'flat' && game.state.flat)) this.toast(SHUT_TEXT[e.id]);
+    } else if (e.type === 'greet') this.greet(e.id, e.room);
+    else if (e.type === 'closing') {
+      const who = HANDS[e.id].name,
+        l = counterLine(e.id, 'closing', e.n - 1);
+      if (e.n < 3) {
+        if (l) this.say(e.id, l, '', 3.6, RANK.CALL);
+      } else this.toast(`${who[0].toUpperCase()}${who.slice(1)} has gone home. The door still opens from the inside.`);
     } else if (e.type === 'helped') {
       const list = HELPED[e.voice],
         text = list[((game.state.t * 3) | 0) % list.length],
@@ -390,7 +615,14 @@ export class Hud {
       if (this.app.options.subtitles || !speech)
         this.toast(`${e.type === 'motoristReport' ? 'The driver, to the warden' : 'The driver'}: “${text}”`);
       if (e.type === 'motoristReport') this.toast('A driver has described you to the wardens.');
-    } else if (e.type === 'walkerBumped' || e.type === 'walkerHit' || e.type === 'dodge' || e.type === 'startled') {
+    } else if (
+      e.type === 'walkerBumped' ||
+      e.type === 'walkerHit' ||
+      e.type === 'dodge' ||
+      e.type === 'startled' ||
+      e.type === 'walkerSoaked' ||
+      e.type === 'walkerSwim'
+    ) {
       // passers-by, in the street voices
       const s = game.state,
         w = s.walkers?.find((q) => q.id === (e.id ?? e.seen?.[0]));
@@ -401,14 +633,20 @@ export class Hud {
             ? PASSER.hit
             : e.type === 'startled'
               ? PASSER.saw
-              : e.type === 'dodge'
-                ? n % 3
-                  ? null
-                  : STRANGERS[w.voice]
-                : e.again
-                  ? PASSER.again
-                  : PASSER[['brush', 'bump', 'shove', 'fall'][e.level]];
+              : e.type === 'walkerSoaked'
+                ? PASSER.soak
+                : e.type === 'walkerSwim'
+                  ? PASSER[e.rough ? 'rough' : 'swim']
+                  : e.type === 'dodge'
+                    ? n % 3
+                      ? null
+                      : STRANGERS[w.voice]
+                    : e.again
+                      ? PASSER.again
+                      : PASSER[['brush', 'bump', 'shove', 'fall'][e.level]];
       if (e.type === 'walkerHit') sound.play('thud');
+      if (e.type === 'walkerSoaked')
+        sound.play('soaked', Math.max(.15, 1 - Math.hypot(w.x - s.player.x, w.z - s.player.z) / 30));
       if (!list) return;
       const text = list[n % list.length];
       const speech = sound.voices.say(w.voice, text, {
@@ -437,7 +675,41 @@ export class Hud {
       }
     } else if (e.type === 'bought') {
       sound.play('coin');
-      this.toast('Bought. The car is yours: nobody can say you stole it.', 'good');
+      this.toast(
+        'Bought. It is yours for good: it stays where you leave it, and Bram will have it brought to your door if you ask there.',
+        'good',
+      );
+    } else if (e.type === 'worktalk') {
+      // something seen on the way in, told at work: only if you are near enough to hear it
+      const s = game.state,
+        w = s.walkers.find((q) => q.id === e.from),
+        mate = s.walkers.find((q) => q.id === e.mate);
+      if (
+        !w ||
+        Math.hypot(w.x - s.player.x, w.z - s.player.z) > 14 ||
+        (w.inside && (e.house ? s.player.home !== e.house : s.player.room !== e.place))
+      )
+        return;
+      const n = (s.t * 3) | 0,
+        speak = (q, text, then) => {
+          const speech = sound.voices.say(q.voice, text, { at: () => ({ x: q.x, y: 1.5, z: q.z }), rank: RANK.NOTICE });
+          if (this.app.options.subtitles || !speech)
+            this.toast(
+              `${q === w ? (e.house ? 'At the table' : 'You overhear') : 'The answer'}: “${text}”`,
+              q === w ? 'bad' : '',
+            );
+          if (then) speech?.done?.then(then);
+        };
+      speak(w, (DAY[e.kind] ?? DAY.other)[0], () =>
+        mate ? speak(mate, DAY.reply[n % 3]) : e.to && this.say(e.to, OWN[e.to].told[0], 'bad', 2.6, RANK.NOTICE),
+      );
+    } else if (e.type === 'cargone') {
+      const s = game.state,
+        w = s.walkers.find((q) => q.id === e.id);
+      if (!w || Math.hypot(w.x - s.player.x, w.z - s.player.z) > 30) return;
+      const text = DAY.gone[/bike|scooter|bicycle/.test(e.kind) ? 0 : 1],
+        speech = sound.voices.say(w.voice, text, { at: () => ({ x: w.x, y: 1.5, z: w.z }), rank: RANK.CALL });
+      if (this.app.options.subtitles || !speech) this.toast(`A passer-by: “${text}”`);
     } else if (e.type === 'passed') {
       const s = game.state,
         n = s.npcs[e.to];
@@ -454,6 +726,176 @@ export class Hud {
     } else if (e.type === 'shop' && e.kind === 'hair' && e.room) {
       const by = game.server(e.room);
       if (by) this.say(by, counterLine(by, 'chair', e.visits), '', 3.4, RANK.CALL);
+    } else if (e.type === 'home') {
+      // somebody in their own house
+      const w = s.walkers.find((q) => q.id === e.id),
+        lines = HOUSE[e.say],
+        text = lines[((s.t * 3) | 0) % lines.length],
+        speech = sound.voices.say(e.voice, text, { at: () => ({ x: w.x, y: (w.lv ?? 0) + 1.5, z: w.z }), rank: RANK.CALL });
+      if (e.say === 'out') sound.play('seen');
+      if (this.app.options.subtitles || !speech)
+        this.toast(
+          `“${text}”`,
+          { in: 'good', call: 'good', gift: 'good', leave: 'good', out: 'bad', wardens: 'bad', no: 'bad', night: 'bad' }[e.say],
+        );
+    } else if (e.type === 'inhome') {
+      sound.play('door');
+      if (e.sale && !e.yours) this.toast(`Number ${e.id}: two floors, furnished, with a place for your cars. Have a look round.`);
+      else if (e.who && !e.guest) this.toast("This is somebody's home, and nobody asked you in.", 'bad');
+    } else if (e.type === 'outhome') sound.play('door');
+    else if (e.type === 'latch') {
+      sound.play('click');
+      this.toast('The door was not locked. Nobody locks up in this town.');
+    } else if (e.type === 'doorknock') {
+      sound.play('thud', .5);
+      setTimeout(() => sound.play('thud', .5), 260);
+    } else if (e.type === 'callknock') {
+      if (Math.hypot(e.x - s.player.x, e.z - s.player.z) < 24)
+        for (const [n, v] of [
+          [300, .4],
+          [580, .4],
+          [860, .45],
+        ])
+          setTimeout(() => sound.play('thud', v), n);
+      if (e.you && s.player.home === e.house) this.toast('Somebody is at your front door.');
+    } else if (e.type === 'gift') this.toast('They brought you a pork pie. It is in your bag.', 'good');
+    else if (e.type === 'fond')
+      this.toast('You have a friend on the street now. If they see you slip, they will keep it to themselves, once.', 'good');
+    else if (e.type === 'kept') this.toast('Your neighbour saw that, and looked away. They will not tell this time.', 'good');
+    else if (e.type === 'warned') {
+      if (s.player.home === e.house) this.toast('You hear your name at the table. That is another door shut to you.', 'bad');
+    } else if (e.type === 'nobody') this.toast('Nobody answers.');
+    else if (e.type === 'answered') {
+      sound.play('door');
+      this.say(e.id, e.say, '', 3.2, RANK.CALL);
+    } else if (e.type === 'goodnight') this.say(e.id, e.say, '', 2.4, RANK.CALL);
+    else if (e.type === 'doorshut') {
+      if (Math.hypot(e.x - s.player.x, e.z - s.player.z) < 20) sound.play('door');
+    } else if (e.type === 'sentaway') {
+      const d = BED[e.id],
+        heard = sound.voices.say(e.id, e.say, { at: () => ({ x: d.x, y: 1.6, z: d.z }), rank: RANK.CALL });
+      if (this.app.options.subtitles || !heard) this.toast(`${first(e.id)}, through the door: “${manner(e.id, e.say)}”`, 'bad');
+    } else if (e.type === 'moveon') this.say(e.id, MOVE_ON, 'bad', 3, RANK.CALL);
+    else if (e.type === 'noise') this.toast(`${first(e.id)} has sent for the wardens. Best be gone.`, 'bad');
+    else if (e.type === 'housetalk')
+      this.toast(
+        `They say somebody ${KINDS[e.kind].text}. ${e.n} ${e.n === 1 ? 'person has' : 'people have'} heard it, and ${e.you ? `${e.you} ${e.you === 1 ? 'says' : 'say'} it was you` : 'none of them says it was you'}.`,
+        e.good ? 'good' : e.you ? 'bad' : '',
+      );
+    else if (e.type === 'telly') {
+      sound.play('click');
+      const g = e.news;
+      this.toast(
+        !g
+          ? 'On the television: the weather, the ferry times, and nothing about you.'
+          : `On the television: “Somebody ${KINDS[g.kind].text}, neighbours say.”`,
+        g && !g.good ? 'bad' : '',
+      );
+    } else if (e.type === 'gothome') {
+      sound.play('till');
+      this.toast(
+        e.what === 'buy'
+          ? `Number ${e.id} is yours. Bed, wardrobe, strongbox and kitchen are all inside.`
+          : `Number ${e.id} is yours for ${e.cost} crowns a day, taken each midnight.`,
+        'good',
+      );
+    } else if (e.type === 'rent')
+      this.toast(`${e.cost} crowns went on the rent for number ${e.id}${e.safe ? ', out of the strongbox' : ''}.`);
+    else if (e.type === 'evicted') {
+      sound.play('door');
+      this.toast(
+        `${e.mine ? `You gave up number ${e.id}` : `You could not pay the rent, so number ${e.id} is to let again`}.${e.back ? ` The ${e.back} crowns from the strongbox are in your pocket.` : ''}`,
+        e.mine ? '' : 'bad',
+      );
+    } else if (e.type === 'plate') {
+      sound.play('coin');
+      if (e.id) this.say(e.id, counterLine(e.id, 'sold', game.state.t | 0), 'good', 3, RANK.CALL);
+      this.toast(`You have ${e.what}. Take it to a free table and sit down.`);
+    } else if (e.type === 'plateleft') this.toast('You left your plate at the door.');
+    else if (e.type === 'eaten') this.toast(`That was good. Health ${e.hp}.`, 'good');
+    else if (e.type === 'picked') {
+      sound.play('click');
+      if (e.first) this.toast('In your basket. Pay at the till before you leave.');
+    } else if (e.type === 'vended') {
+      sound.play('till');
+      sound.play('knockbox', 1);
+      this.toast(
+        `${e.what[0].toUpperCase()}${e.what.slice(1)} drops into the tray. It is in your pockets: ${keyName(codeOf(this.app.options, 'bag'))} uses the best of it.`,
+      );
+    } else if (e.type === 'bell') this.app.mode('book', 'bell');
+    else if (e.type === 'coins') {
+      sound.play('till');
+      this.toast(`${e.n} in coins from the broken meter.`, 'good');
+    } else if (e.type === 'felled') {
+      const d = Math.hypot(e.x - game.state.player.x, e.z - game.state.player.z),
+        near = Math.max(0, 1 - d / 45);
+      if (near > .05) {
+        sound.play('bin', near);
+        sound.play('knockbox', near);
+      }
+      if (e.mine && e.kind === 'hydrant') this.toast('You have broken a hydrant. The street is getting wet.', 'bad');
+    } else if (e.type === 'curtain') sound.play('curtain');
+    else if (e.type === 'behind')
+      this.toast(
+        e.seen ? 'They saw you go in. The curtain will not help.' : 'Keep still behind the curtain until they give up.',
+        e.seen ? 'bad' : '',
+      );
+    else if (e.type === 'putback') this.toast('You put it all back.');
+    else if (e.type === 'unpaid') {
+      if (e.id) this.say(e.id, counterLine(e.id, 'unpaid', game.state.t | 0), 'bad', 3, RANK.CALL);
+      this.toast(`You have not paid for what is in your basket (${e.cost}). Walk out now and it is theft.`, 'bad');
+    } else if (e.type === 'paid') {
+      sound.play('till');
+      if (e.id) this.say(e.id, counterLine(e.id, 'sold', game.state.t | 0), 'good', 3, RANK.CALL);
+      const s = game.state.player,
+        key = (n) => keyName(codeOf(this.app.options, n));
+      this.toast(
+        s.keeps?.umbrella && !this.told
+          ? ((this.told = true), `Paid. Your umbrella opens by itself when it rains. ${key('brolly')} keeps it closed.`)
+          : s.keeps?.torch && s.light === undefined
+            ? `Paid. ${key('torch')} turns the torch on and off.`
+            : `Paid ${e.cost}. It is in your pockets: ${key('bag')} uses the best of it, and the notebook lists it all.`,
+        'good',
+      );
+      if (s.keeps?.torch) s.light ??= false;
+    } else if (e.type === 'stole') {
+      sound.play('bad');
+      this.toast(
+        `You walked out without paying. ${e.seen.length ? `${e.seen.length === 1 ? 'A customer' : `${e.seen.length} customers`} saw you` : 'Only the shopkeeper saw'}${e.told ? ', and the wardens have been sent for' : ''}. They will not serve you until you settle it.`,
+        'bad',
+      );
+    } else if (e.type === 'squared') {
+      sound.play('till');
+      if (e.id) this.say(e.id, counterLine(e.id, 'squared', 0), 'good', 3, RANK.CALL);
+      this.toast(`You paid the ${e.cost} you owed. The wardens let it go; whoever saw it may still talk.`, 'good');
+    } else if (e.type === 'used')
+      this.toast(
+        e.what.includes('bandage') || e.what.includes('painkillers')
+          ? `Better. Health ${e.hp}.`
+          : `You had ${e.what}. Health ${e.hp}.`,
+        'good',
+      );
+    else if (e.type === 'till') {
+      const q = game.state.player;
+      if (q.room === e.room) sound.play('till');
+    } else if (e.type === 'safe') {
+      sound.play(e.can ? 'clunk' : 'coin');
+      this.toast(
+        e.put
+          ? `${e.put} crowns are in the strongbox. The wardens cannot fine you for what you do not carry.`
+          : e.take
+            ? `You took ${e.take} crowns out of the strongbox.`
+            : e.can === 'put'
+              ? 'The petrol can stays here.'
+              : 'You have the petrol can.',
+        e.can ? '' : 'good',
+      );
+    } else if (e.type === 'cooked') this.toast(`A hot meal at your own table. Health ${e.hp}.`, 'good');
+    else if (e.type === 'sentfor') this.toast('The wardens are being told where you are. Get out of there.', 'bad');
+    else if (e.type === 'atdoor') {
+      sound.play('thud', .8);
+      setTimeout(() => sound.play('thud', .8), 220);
+      this.toast('A warden is at the door!', 'bad');
     } else if (e.type === 'leased') {
       sound.play('till');
       this.toast('The flat on Linden Court is yours. Rest, save and change your clothes here whenever you like.', 'good');
@@ -522,7 +964,14 @@ export class Hud {
     const sky = game.weather();
     $('#time').textContent = `Day ${game.day()}, ${clock(game.hour())}`;
     $('#sky').hidden = sky.kind === 'clear';
-    $('#sky').textContent = sky.kind === 'fog' ? 'Fog: people see half as far' : 'Rain: people see less far';
+    $('#sky').textContent =
+      sky.kind === 'fog'
+        ? sky.bank > .68
+          ? 'Thick fog: people see a third as far'
+          : sky.bank < .3
+            ? 'Thin fog: people see less far'
+            : 'Fog: people see half as far'
+        : 'Rain: people see less far';
     $('#left').textContent =
       left >= 24
         ? `${Math.floor(left / 24)}d ${Math.floor(left % 24)}h to the hearing`
@@ -589,7 +1038,7 @@ export class Hud {
         key = `${v}|${w}|${c.flat}|${c.over}`;
       if (key !== this.speedKey) {
         this.speedKey = key;
-        e.firstChild.textContent = v;
+        e.querySelector('b').textContent = v;
         $('#state').textContent = c.over
           ? 'Overturned'
           : w > 92
@@ -602,6 +1051,7 @@ export class Hud {
         $('#state').className = w > 60 && !c.over ? '' : 'bad';
       }
     }
+    if (c) this.dials(c, e);
     const now = you.z < -4 ? 'The Hills' : (AREA[districtAt(you.z, you.x)] ?? '');
     if (now && now !== this.where) {
       const first = !this.where;
@@ -613,6 +1063,29 @@ export class Hud {
       void el.offsetWidth;
       el.classList.add('on');
     }
+  }
+  /** The rev counter, the gear, and the indicator arrows, which flash with the lamps on the car. */
+  dials(c, e) {
+    const box = this.app.gearbox,
+      k = this.app.signal,
+      two = isTwo(c),
+      pedal = PEDAL.has(kindOf(c)),
+      blink = this.app.view.cars?.blinking,
+      r = box.red ? Math.min(1, box.rpm / box.red) : 0;
+    const fuel = pedal ? 0 : Math.ceil(level(c) * 100),
+      key = `${fuel}|${two}|${pedal}|${Math.round(r * 60)}|${box.gear}|${blink && (k.side || k.hazard) ? k.side + 9 * k.hazard : 0}`;
+    if (key === this.dialKey) return;
+    this.dialKey = key;
+    e.classList.toggle('two', two);
+    e.classList.toggle('pedal', pedal);
+    $('#revs s').style.transform = `scaleX(${r.toFixed(3)})`;
+    $('#revs').classList.toggle('hot', r > .86);
+    if (!pedal) {
+      $('#fuel s').style.transform = `scaleX(${fuel / 100})`;
+      $('#fuel').classList.toggle('low', fuel <= LOW * 100);
+    }
+    $('#gear').textContent = box.gear < 0 ? 'R' : box.gear === 0 ? 'N' : String(box.gear);
+    e.querySelectorAll('.sig').forEach((a, j) => a.classList.toggle('on', !!blink && (k.hazard || k.side === (j ? -1 : 1))));
   }
   follow() {
     const s = this.app.game.state,
@@ -675,7 +1148,9 @@ export class Hud {
       return;
     }
     q.t += dt;
-    if (row) row.lastChild.style.width = `${Math.min(100, (q.t / q.need) * 100)}%`;
+    if (row)
+      row.lastChild.style.width = `${q.id === 'cue:draw' ? (this.app.game.state.pool?.draw ?? 0) * 100 : Math.min(100, (q.t / q.need) * 100)}%`;
+    if (q.id === 'cue:draw') return; /* how hard you will strike */
     if (q.t >= q.need) {
       this.holding = null;
       this.app.act(q.id);
@@ -692,17 +1167,22 @@ export class Hud {
     }
     const box = this.box;
     for (const [id, b] of this.bubbles) if (b.until < now) this.bubbles.delete(id);
-    const near = inSight(this.app.game)
-      .map((p) => ({ p, n: s.npcs[p.id], d: dist(s.npcs[p.id], you) }))
-      .filter((q) => q.d < 13 || this.bubbles.has(q.p.id))
-      .sort((a, b) => this.bubbles.has(b.p.id) - this.bubbles.has(a.p.id) || a.d - b.d)
-      .slice(0, LABELS);
-    near.forEach(({ p, d }, i) => {
-      const l = view.people.last[CAST.indexOf(p)],
+    const others = [...this.bubbles.values()]
+        .filter((b) => b.w && !b.w.inside && dist(b.w, you) < 20)
+        .map((b) => ({ w: b.w, b, d: dist(b.w, you) })),
+      near = [
+        ...others,
+        ...inSight(this.app.game)
+          .map((p) => ({ p, n: s.npcs[p.id], d: dist(s.npcs[p.id], you) }))
+          .filter((q) => q.d < 13 || this.bubbles.has(q.p.id))
+          .sort((a, b) => this.bubbles.has(b.p.id) - this.bubbles.has(a.p.id) || a.d - b.d),
+      ].slice(0, LABELS);
+    near.forEach(({ p, w: o, b: word, d }, i) => {
+      const l = o ?? view.people.last[CAST.indexOf(p)],
         at = view.toScreen(l.x, 2.45, l.z),
         e = this.labels[i],
-        b = this.bubbles.get(p.id),
-        met = s.met.includes(p.id);
+        b = word ?? this.bubbles.get(p.id),
+        met = !o && s.met.includes(p.id);
       if (at.behind) {
         e.hidden = true;
         return;
@@ -751,7 +1231,12 @@ export class Hud {
       this.miniAt = $('#mini').getBoundingClientRect();
     }
     const r = this.miniAt;
-    if (x < r.right + m && y > r.top - 12) x = r.right + m; // never behind the little map
+    if (x < r.right + m && y > r.top - 12) x = r.right + m;
+    const c = this.box;
+    if (c) {
+      if (y - 40 < c.low && x < c.left + m) x = c.left + m;
+      else if (y - 40 < c.high && x > c.right - m) x = c.right - m;
+    } // never behind the little map
     this.marker.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     this.marker.lastChild.textContent = `${Math.round(dist(goal, you))} m`;
   }

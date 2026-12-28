@@ -16,7 +16,7 @@ globalThis.document = { createElementNS: () => ({ addEventListener() {}, removeE
 const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
 await MeshoptEncoder.ready;
 await MeshoptSimplifier.ready;
-const dir = '.cache/rocketbox',
+const dir = process.env.ROCKETBOX_CACHE ?? '.cache/rocketbox',
   out = 'public/assets/people',
   only = process.argv[2]?.split(',');
 mkdirSync(out, { recursive: true });
@@ -398,6 +398,11 @@ async function moves() {
       walk_stroll_01: 24,
       walk_fast_01: 24,
       run_neutral: 30,
+      walk_slow_01: 24,
+      run_slow_01: 30,
+      run_fast_01: 30,
+      walk_bruised: 24,
+      run_injured: 30,
       sit_down_chair_01: 15,
       sit_stand_up_chair_01: 15,
       turn_left_90: 15,
@@ -426,7 +431,10 @@ async function moves() {
     mixer.clipAction(clip).play();
     const R = bones.map(() => []),
       P = [],
-      v = new THREE.Vector3();
+      v = new THREE.Vector3(),
+      feet = ['Bip01_L_Foot', 'Bip01_R_Foot'].map((n) => g.getObjectByName(n)),
+      ahead = [],
+      fv = new THREE.Vector3();
     for (let k = 0; k < n; k++) {
       mixer.setTime(Math.min(times[k], clip.duration - 1e-4));
       g.updateMatrixWorld(true);
@@ -438,6 +446,13 @@ async function moves() {
       });
       bones[0].getWorldPosition(v);
       P.push(v.x * .01, v.y * .01, v.z * .01);
+      if (feet[0] && feet[1]) {
+        feet[0].getWorldPosition(fv);
+        const lx = fv.x,
+          lz = fv.z;
+        feet[1].getWorldPosition(fv);
+        ahead.push([lx - fv.x, lz - fv.z]);
+      }
     }
     if (len < clip.duration) {
       const blend = Math.round(rate * .8),
@@ -460,6 +475,36 @@ async function moves() {
       tail(P, 3);
     } // cut clips glide back to their start
     const speed = /walk|run/.test(name) ? Math.hypot(P[n * 3 - 3] - P[0], P[n * 3 - 1] - P[2]) / len : 0;
+    // When in the cycle the left foot is furthest ahead of the right (0 to 1): the game lines up two gaits by it, or a blend crosses the legs.
+    let lead = 0;
+    if (speed > 0 && ahead.length) {
+      const fx = P[n * 3 - 3] - P[0],
+        fz = P[n * 3 - 1] - P[2],
+        fl = Math.hypot(fx, fz) || 1;
+      let best = -Infinity;
+      ahead.forEach(([x, z], k) => {
+        const d = (x * fx + z * fz) / fl;
+        if (d > best && k < n - 1) {
+          best = d;
+          lead = k / (n - 1);
+        }
+      });
+    }
+    // How many strides the clip holds: the times the left foot comes furthest forward (a long limp is recorded as two).
+    let strides = 0;
+    if (speed > 0 && ahead.length) {
+      const fx = P[n * 3 - 3] - P[0],
+        fz = P[n * 3 - 1] - P[2],
+        fl = Math.hypot(fx, fz) || 1,
+        d = ahead.map(([x, z]) => (x * fx + z * fz) / fl),
+        top = Math.max(...d),
+        low = Math.min(...d);
+      for (let k = 0; k < n - 1; k++) {
+        const a = d[(k - 1 + n - 1) % (n - 1)],
+          c = d[(k + 1) % (n - 1)];
+        if (d[k] >= a && d[k] > c && d[k] > low + (top - low) * .6) strides++;
+      }
+    }
     const at = doc.createAccessor().setType('SCALAR').setArray(times).setBuffer(buf),
       anim = doc.createAnimation(name),
       add = (b, path, type, arr) => {
@@ -499,7 +544,12 @@ async function moves() {
       } else add(b.name, 'rotation', 'VEC4', null_(a));
     });
     add('Bip01', 'translation', 'VEC3', new Float32Array(P));
-    info[name] = { seconds: +len.toFixed(3), hip: +P[1].toFixed(4), speed: +speed.toFixed(3) };
+    info[name] = {
+      seconds: +len.toFixed(3),
+      hip: +P[1].toFixed(4),
+      speed: +speed.toFixed(3),
+      ...(speed > 0 ? { lead: +lead.toFixed(3), strides: Math.max(1, strides) } : {}),
+    };
     function null_(a) {
       return quat(a);
     }

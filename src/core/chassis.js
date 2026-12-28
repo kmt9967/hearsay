@@ -9,7 +9,7 @@ import { HANDLING, kindOf } from './fleet.js';
 
 const G = 9.81,
   SUB = 4;
-const FRONT_DRIVE = new Set(['hatch', 'ambulance', 'van', 'cab']); // the rest drive the rear wheels
+export const FRONT_DRIVE = new Set(['hatch', 'ambulance', 'van', 'cab']); // the rest drive the rear wheels
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** The numbers a kind of car is built from. */
@@ -24,7 +24,14 @@ export function build(c) {
     L,
     af: L * (1 - front),
     b: L * front,
-    h: k === 'boxtruck' || k === 'ambulance' ? .95 : k === 'scout' || k === 'pickup' || k === 'van' ? .75 : .55,
+    h:
+      k === 'bus'
+        ? 1.1
+        : k === 'boxtruck' || k === 'ambulance'
+          ? .95
+          : k === 'scout' || k === 'pickup' || k === 'van'
+            ? .75
+            : .55,
     mu: 1.18 + (H.grip - 5) * .1,
     front: FRONT_DRIVE.has(k),
     lock: (.58 * H.steer) / 2.5,
@@ -48,6 +55,8 @@ export function chassis(c, H, drive, dt, wet = 1) {
   c.steer += clamp(target - c.steer, -dt * 2.2, dt * 2.2); // the wheel takes a moment to turn
   let slideF = 0,
     slideR = 0,
+    lockF = 0,
+    lockR = 0,
     ax = c.ax ?? 0,
     ay = 0;
   for (let k = 0; k < SUB; k++) {
@@ -77,8 +86,16 @@ export function chassis(c, H, drive, dt, wet = 1) {
     if (hand) Fr = -Math.sign(v) * mu * Nr * .8; // the rear wheels locked
     const capF = mu * Nf,
       capR = mu * Nr * (hand ? .55 : 1);
+    if (Math.abs(v) > 1) {
+      lockF = Math.max(lockF, Math.abs(Ff) / capF);
+      lockR = Math.max(lockR, hand ? 1.6 : Math.abs(Fr) / capR);
+    }
     Ff = clamp(Ff, -capF, capF);
-    Fr = clamp(Fr, -capR, capR);
+    Fr = clamp(
+      Fr,
+      -capR,
+      capR,
+    ); /* asked for more than the tyres hold: locked under the brakes (no ABS in this town), or spinning under the throttle */
     const sideF = Math.sqrt(Math.max(capF * capF - Ff * Ff, 0)) + capF * .05,
       sideR = Math.sqrt(Math.max(capR * capR - Fr * Fr, 0)) + capR * .05;
     // How the tyres slip: the angle between where each axle is going and where its wheels point.
@@ -128,6 +145,10 @@ export function chassis(c, H, drive, dt, wet = 1) {
   }
   c.ax = ax;
   c.ay = ay;
+  const f = Math.max(slideF, lockF),
+    r = Math.max(slideR, lockR);
+  if (f > 1 || r > 1) c.slid = [Math.round(Math.min(f, 3) * 100) / 100, Math.round(Math.min(r, 3) * 100) / 100];
+  else delete c.slid; /* how hard each axle's tyres are sliding, for the marks they leave (render/marks.js) */
   if (Math.abs(c.w) < 1e-4) c.w = 0;
   if (Math.abs(c.u) < .01) c.u = 0;
   return { front: slideF, rear: slideR };

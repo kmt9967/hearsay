@@ -1,5 +1,6 @@
 // Lays out everything that stands still, one block at a time. Each block is built twice, in full and simplified, and the view
 // shows the full one only when you are near it.
+import { HOMES, kerb } from '../core/keep.js';
 import {
   BUILDINGS,
   DEPTH,
@@ -25,8 +26,11 @@ import { landAt, woodAt, WILD, onRoad, ROAD_W, PADDOCKS, RURAL } from '../core/l
 import { Rng } from '../core/rng.js';
 import { cellOf, house } from './houses.js';
 import { landmark, yard } from './uptown.js';
-import { shade, blend } from './mesh.js';
+import { rgb, shade, blend } from './mesh.js';
 import { junction } from './signals.js';
+import { MIDDLE } from './lamps-data.js';
+import { halt, kerbside } from './fixtures.js';
+import { STOPS } from '../core/bus.js';
 import { furnish } from './rooms.js';
 import { CATCH, PROP, bollard, crane, fishingBoat, lamp, pole, stall, steamer, wire } from './props.js';
 
@@ -53,6 +57,9 @@ export const LAMPS = NODES.map((n, k) => [k, n])
   .filter(([k]) => k % 2 === 0)
   .map(([k, n]) => [n.x + (k % 4 < 1 ? -.85 : -.85), n.z + (k % 4 < 2 ? -.85 : .85)]);
 for (let x = 20; x < WIDTH; x += 22) LAMPS.push([x, SHORE - 3]);
+LAMPS.push([159.7, 209.6], [173.4, 209.6]); /* and on the dealer's lot, where cars are bought in the evening too */
+LAMPS.push(...MIDDLE); /* and one halfway along the streets that lay in the dark */
+let KEEP = []; // trees and lamps: known once this file has been read
 export const PARTY = Array.from({ length: 8 }, (_, k) => {
   const a = ((k + .5) * Math.PI) / 4;
   return [STEP_AT.x + Math.sin(a) * 8.6, STEP_AT.z + Math.cos(a) * 8.6];
@@ -122,6 +129,15 @@ function roads(m, i, j, far, rng) {
         flat(m, q, z + 5.93, q + 2.2, z + 6.07, .012, 'paint', shade('#c9c4b4', rng.range(.6, .95)));
   }
   if (far) return;
+  for (const id of ['home', 'flat']) {
+    const H = HOMES[id];
+    if (H.i - 1 !== i || H.j !== j) continue;
+    const q = kerb(H, H.at),
+      n = z + 6 - 2.35,
+      w = z + A + G + .05;
+    flat(m, q.x - 3, n - .1, q.x + 3, n, .013, 'paint', '#d8cfae');
+    for (const e of [-3, 2.9]) flat(m, q.x + e, w, q.x + e + .1, n, .013, 'paint', '#d8cfae');
+  } // your own place at the kerb, by each door of yours
   if (!last && !edge && h === 'asphalt')
     for (let k = 0; k < 7; k++) {
       const q = A + .55 + k * .95,
@@ -214,7 +230,7 @@ function block(m, i, j, far) {
       (h) => h.kind === 'detached' && cellOf((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2).join() === `${i},${j}`,
     ),
     green = uptown || LANDMARK[`${i},${j}`] === 'court';
-  flat(m, b0, d0, b1, d1, y, green ? 'grass' : 'cobble', green ? '#8fae62' : '#8f877c'); // the yards and alleys between the houses, or the back gardens uptown
+  flat(m, b0, d0, b1, d1, y, green ? 'grass' : 'cobble', green ? '#8fae62' : '#bbb2a4'); // the yards and alleys between the houses, or the back gardens uptown
 }
 
 // What stands by the wall and by the kerb, by district.
@@ -248,7 +264,7 @@ function dress(m, i, j, far) {
           const id = rng.pick(WALLSIDE[h.district]),
             x = mid + s * rng.range(2.2, reach),
             a1 = o > 0 ? 0 : Math.PI;
-          if (!far || id === 'crates' || id === 'barrel') place(m, id, x, z + o * .5, a1, rng);
+          if (h.kind !== 'parking' && (!far || id === 'crates' || id === 'barrel')) place(m, id, x, z + o * .5, a1, rng);
         }
     }
   }
@@ -256,8 +272,12 @@ function dress(m, i, j, far) {
   const put = (id, x, z) => {
     if (!PARKED.some((c) => Math.abs(c.x - x) < 2 && Math.abs(c.z - z) < 3)) place(m, id, x, z);
   }; // not where a car stands
-  if (rng.chance(.3)) put('postbox', r.x1 + 1.75, r.z0 + rng.range(4, 12));
-  if (rng.chance(.45)) put('hydrant', r.x0 - 1.85, r.z0 + rng.range(6, 26));
+  const post = rng.chance(.3) && rng.range(4, 12),
+    tap = rng.chance(.45) && rng.range(6, 26);
+  if (m.solids) {
+    if (post) put('postbox', r.x1 + 1.75, r.z0 + post);
+    if (tap) put('hydrant', r.x0 - 1.85, r.z0 + tap);
+  } /* only placed here: fixtures.js draws them, since a car can knock them down */
   if (rng.chance(.6)) put('bin', r.x1 + 1.8, r.z1 - rng.range(4, 12));
 }
 
@@ -360,6 +380,11 @@ export const STREET_TREES = (() => {
   out.push(...EAST_TREES);
   return out;
 })();
+KEEP = [
+  ...GARDEN_TREES,
+  ...STREET_TREES,
+  ...LAMPS.filter((l) => !MIDDLE.includes(l)),
+]; /* the lamps halfway were put where nothing else stands */
 function garden(m, r, far) {
   const c0 = r.x0 - A + .3,
     c1 = r.x1 + A - .3,
@@ -703,7 +728,7 @@ export function heightAt(x, z) {
 export { woodAt };
 export const FIELD = [58, 44]; // fields lie a little askew, with hedges between them
 /** Pasture, hay and ploughland in patches, rougher towards the tops, and dark under the trees. */
-function field(x, z, y) {
+export function field(x, z, y) {
   const farm = Math.min(
       ...[...PADDOCKS, ...RURAL].map(([a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - z, 0, z - d))),
     ),
@@ -750,15 +775,18 @@ export function land(m) {
   }; // under Ridge Road the grass stays below its surface
   const fine = (x, z) => x >= WILD.x0 - 12 && x < WILD.x1 + 12 && z >= WILD.z0 - 12 && z < 0; // where you can walk, the ground is laid in 3 m squares so the road and ravine are cut true
   // Each corner of that ground once: where it is, which way it faces, and the colours of the fields round it run together.
-  const seen = new Map(),
-    once = (kind, f) => (a, b) => {
-      const k = `${kind}${a},${b}`;
-      if (!seen.has(k)) seen.set(k, f(a, b));
-      return seen.get(k);
+  const once = (f) => {
+      const seen = new Map();
+      return (a, b) => {
+        const k = (a + 8192) * 16384 + b + 8192;
+        let v = seen.get(k);
+        if (v === undefined) seen.set(k, (v = f(a, b)));
+        return v;
+      };
     },
-    spot = once('p', low),
-    tone = once('t', (a, b) => field(a, b, spot(a, b)[1]));
-  const hill = once('h', (a, b) => {
+    spot = once(low),
+    tone = once((a, b) => field(a, b, spot(a, b)[1]));
+  const hill = once((a, b) => {
     const dx = (spot(a + 3, b)[1] - spot(a - 3, b)[1]) / 6,
       dz = (spot(a, b + 3)[1] - spot(a, b - 3)[1]) / 6,
       l = Math.hypot(dx, 1, dz),
@@ -773,6 +801,39 @@ export function land(m) {
       }
     return [spot(a, b), [-dx / l, 1 / l, -dz / l], c.map((v) => v / n)];
   });
+  const SAND = rgb('#d9c8a0'),
+    AS = [.443, .343, .167],
+    ROCK = [.2, .185, .155],
+    ease = (v) => {
+      const t = Math.max(0, Math.min(1, v));
+      return t * t * (3 - 2 * t);
+    };
+  const slope = once((a, b) => {
+    const y = heightAt(a, b),
+      dx = (heightAt(a + 3, b) - heightAt(a - 3, b)) / 6,
+      dz = (heightAt(a, b + 3) - heightAt(a, b - 3)) / 6,
+      l = Math.hypot(dx, 1, dz),
+      c = [0, 0, 0];
+    for (const [i, j] of [
+      [0, 0],
+      [5, 0],
+      [-5, 0],
+      [0, 5],
+      [0, -5],
+      [4, 4],
+      [-4, -4],
+      [4, -4],
+      [-4, 4],
+    ])
+      field(a + i, b + j, y).forEach((v, k) => {
+        c[k] += v / 9;
+      });
+    const n = Math.sin(a * .21 + b * .13) * Math.cos(b * .17 - a * .07),
+      rock = ease((Math.hypot(dx, dz) - .62 + n * .12) / .4),
+      sand = b > SHORE - 70 ? ease((1.6 + n * .5 - y) / 1.5) : 0;
+    const g = c.map((v, k) => v + (ROCK[k] * (1 + n * .2) - v) * rock);
+    return [[a, y, b], [-dx / l, 1 / l, -dz / l], g, sand, g.map((v, k) => v * AS[k] + (SAND[k] - v * AS[k]) * sand)];
+  }); /* AS: the grass picture's average colour over the sand picture's, so where the two meet they are one colour */
   for (let z = z0; z < z1; z += S)
     for (let x = x0; x < x1; x += S) {
       if (inTown(x, z) && inTown(x, z + S - 1)) continue;
@@ -801,10 +862,25 @@ export function land(m) {
         d = at(x, z),
         y = (a[1] + c[1]) / 2;
       if (Math.max(a[1], b[1], c[1], d[1]) < -3) continue;
-      const beach = y < .1 && z > SHORE - 60,
-        t = beach ? '#b8a888' : field(x, z, y);
-      m.tri(a, b, c, beach ? 'concrete' : 'grass', t);
-      m.tri(a, c, d, beach ? 'concrete' : 'grass', t);
+      /* the hills beside the town, seen from every street: 6 m squares, and like the walkable ones each corner has its own slope and colour, so no edge shows */
+      const T = 6;
+      for (let p = z; p < z + S; p += T)
+        for (let o = x; o < x + S; o += T) {
+          if (p >= -2 && inTown(o, p) && inTown(o, p + T - 1)) continue;
+          const q = [
+              [o, p + T],
+              [o + T, p + T],
+              [o + T, p],
+              [o, p],
+            ].map(([u, v]) => slope(u, v)),
+            sandy = q.some((v) => v[3] > 0);
+          m.ground(
+            q.map((v) => v[0]),
+            q.map((v) => v[1]),
+            q.map((v) => v[sandy ? 4 : 2]),
+            sandy ? 'concrete' : 'grass',
+          );
+        }
     }
   for (const [a, b, c, d] of [
     [-2, -2, -1.4, SHORE],
@@ -824,7 +900,8 @@ function wear(m, i, j) {
     across = (j === NZ || j === 3 || j === 4) && i < OLD_NX ? 'cobble' : 'asphalt',
     down = row === 'market' || row === 'docks' ? 'cobble' : 'asphalt';
   const spot = (a, b, r, mat, light, dark, y = .006, n = 9) => {
-    const at = (k) => {
+    if (a > NX * PITCH + ROAD || b > NZ * PITCH + ROAD) return;
+    /* no road out there: they lay on the sea */ const at = (k) => {
         const q = (k / n) * 6.283,
           s = r * (.72 + .28 * Math.sin(q * 3 + a * 5) * Math.cos(q * 2 + b * 3));
         return [a + Math.sin(q) * s, y, b + Math.cos(q) * s * .8];
@@ -955,7 +1032,12 @@ export function cell(m, g, i, j, far) {
       }
     });
     landmark(m, g, i, j, far);
+    for (const q of STOPS) {
+      const [a, b] = cellOf(q.shelter.x, q.shelter.z);
+      if (a === i && b === j) halt(m, q, far);
+    }
     dress(m, i, j, far);
+    if (!far) kerbside(m, i, j, KEEP);
     if (!far)
       furnish(m, (r) => {
         const [a, b] = cellOf((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2);

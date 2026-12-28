@@ -189,7 +189,8 @@ export class Jobs {
       });
     } // parked by the workshop, keys in
     if (job.kind === 'cab') {
-      const w = s.walkers[s.walkers.length - 1 - (job.guest % 8)];
+      const all = s.walkers.filter((q) => !q.local),
+        w = all[all.length - 1 - (job.guest % 8)];
       s.job.walker = w.id;
       Object.assign(w, {
         x: job.start.x,
@@ -197,6 +198,8 @@ export class Jobs {
         a: 0,
         inside: false,
         hired: true,
+        ride: null,
+        trip: null,
         path: null,
         goal: null,
         sit: null,
@@ -250,10 +253,11 @@ export class Jobs {
       if (!c || Math.abs(c.v) > 1.5 || d > 8 || isTwo(c)) return;
       if (j.stage === 'pickup') {
         w.inside = true;
+        w.cab = c.id;
         j.dents = c.damage ?? 0;
         j.cab = c.id;
         this.go(j);
-      } else {
+      } /* `cab`: the drawing walks them to the passenger's door and in */ else {
         if (j.cab === c.id) j.harm = Math.max(0, (c.damage ?? 0) - j.dents);
         this.done(j);
       }
@@ -353,6 +357,7 @@ export class Jobs {
     w.hired = false;
     w.goal = null;
     w.path = null;
+    w.cab = null;
     if (w.inside) {
       const at =
         j.stage === 'deliver' && dist(you, j.spot) < 12

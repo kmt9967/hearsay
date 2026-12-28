@@ -49,9 +49,9 @@ Steps on stone, road, grass and planks, engines, doors, rain, thunder, wind, wav
 
 ## What was recorded, and how it was checked
 
-Version 2.2.0 has 6,491 sentences by 35 speakers, in 57 files of 66 MB together. Each file is fetched only when you come near that person.
+Version 2.3.0 has 8,529 sentences by 41 speakers, in 67 files of 84 MB together. Each file is fetched only when you come near that person.
 
-The checks below were run on 18 December 2026 on the first 5,312 sentences by 27 speakers. The 1,179 added since (the shopkeepers in the east, more passers-by and new lines for the others) have not been through the speech recogniser. `test/voices.test.mjs` checks that every one of the 6,491 is in the files.
+The checks below were run on 18 December 2026 on the first 5,312 sentences by 27 speakers. The 3,217 added since (more shopkeepers and passers-by, and new lines for the others) have not all been through the speech recogniser. `test/voices.test.mjs` checks that every one of the 8,529 is in the files.
 
 | Check | Result |
 |---|---|

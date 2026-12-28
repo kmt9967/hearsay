@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { BODY, ROCKETBOX } from './people-list.mjs';
-const dir = '.cache/rocketbox';
+const dir = process.env.ROCKETBOX_CACHE ?? '.cache/rocketbox';
 mkdirSync(dir, { recursive: true });
 const load = async (url, tries = 4) => {
   for (let k = 0; ; k++)
@@ -61,7 +61,19 @@ const CLIPS = {
     'crouch_in',
     'crouch_out',
   ],
-  xy: ['crouch_in', 'crouch_out', 'walk_neutral', 'walk_stroll_01', 'walk_fast_01', 'run_neutral'],
+  xy: [
+    'crouch_in',
+    'crouch_out',
+    'walk_neutral',
+    'walk_stroll_01',
+    'walk_fast_01',
+    'run_neutral',
+    'walk_slow_01',
+    'run_slow_01',
+    'run_fast_01',
+    'walk_bruised',
+    'run_injured',
+  ],
   xyz: ['_talk_angry_01', 'sit_down_chair_01', 'sit_stand_up_chair_01', 'turn_left_90', 'turn_right_90'],
 };
 for (const [kind, names] of Object.entries(CLIPS))

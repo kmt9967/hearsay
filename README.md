@@ -10,11 +10,11 @@ The ferry *Marigold* burned, and you were the last one seen on the quay. At noon
 
 Nobody in Saltmarrow knows anything they have not seen or been told. Take a car with no one watching and it never happened. Take it in front of the doctor, and hours later a warden may be looking for you, with the colour of your coat wrong. Wardens look for the person they were told about, so a new coat can end the trouble, or start it.
 
-Made for the **Ultimate AI Game Hackathon** (Starfield Labs) by team **Teqprotech**: Talal Khawaja and Aqeel Urooj. The version submitted is **2.2.0**.
+Made for the **Ultimate AI Game Hackathon** (Starfield Labs) by team **Teqprotech**: Talal Khawaja and Aqeel Urooj. Submitted on 20 December 2026 as version 2.2.0. The live game is now **2.3.0**, and the [changelog](CHANGELOG.md) says what is new.
 
 [![The gameplay video](docs/images/video.jpg)](https://youtu.be/ToWr9-1Ed_I)
 
-*The gameplay video, under five minutes. Every picture on this page is from the released game, 2.2.0, at its Ultra setting, unless it says otherwise.*
+*The gameplay video, under five minutes. The video, the slides and every picture on this page show version 2.2.0 at its Ultra setting, unless it says otherwise. The game has changed since.*
 
 ## A rumour, as the game played it out
 
@@ -76,14 +76,15 @@ This is one real run of the game, and nobody scripted who told whom or what they
 
 ## What you can do
 
-- **Live in a town that talks.** 22 townspeople witness, remember, gossip, get details wrong, report you, forgive you and change their minds. 36 passers-by and six shopkeepers fill the streets around them.
+- **Live in a town that talks.** 22 townspeople witness, remember, gossip, get details wrong, report you, forgive you and change their minds. Each of the 18 who are not wardens has a front door with their name on it. Around them are 90 passers-by, some of whom drive to work, meet friends of an evening and go out in the rain under umbrellas.
 - **Solve the fire.** One of four people did it, and it can be a different one each game. There are four ways to find proof, and a wrong guess still clears somebody.
 - **Turn the jury.** Show proof, start rumours, pay for silence, be kind where people can see it, speak to the whole town on Lantern Night, or leave on the ferry.
-- **Roam.** 406,000 m² of harbour town, east side, beach and hills; 38 named places; 14 places with rooms you can walk into.
-- **Drive and ride.** 14 kinds of car and van and 6 two-wheelers, each with its own weight, grip and power. Cars lose grip, spin, break and roll over. Traffic obeys lights and stop signs.
+- **Roam.** 406,000 m² of harbour town, east side, beach and hills; 38 named places; 17 shops and other rooms, eight furnished houses and a multi-storey car park you can go into. Three of the houses are to rent or buy. There is a sea to wade and swim in.
+- **Drive and ride.** 14 kinds of car and van and 6 two-wheelers, each with its own weight, grip, power and tank. Cars lose grip, spin, break, run out of petrol and roll over. Traffic obeys lights and stop signs. Buy a car and it stays yours, or take the town bus.
 - **Move.** Jump, vault, fall, tumble out of a moving van, knock people over and be knocked over.
-- **Work and play.** Deliveries, rides, lost property, quiet crates, time trials, postcards, clothes and haircuts.
-- **Listen.** Everybody speaks: 35 voices and 6,491 recorded lines, with moving lips, from where the person stands.
+- **Work and play.** Deliveries, rides, lost property, quiet crates, time trials, postcards, clothes and haircuts, meals, shopping, a game of pool and tunes on the piano.
+- **Mind the weather.** Fog lies in banks and hides you. Puddles soak whoever stands beside them, and they remember who was driving. An umbrella hides your face.
+- **Listen.** Everybody speaks: 41 voices and 8,529 recorded lines, with moving lips, from where the person stands.
 
 A full game takes about 25 minutes.
 
@@ -100,13 +101,17 @@ A full game takes about 25 minutes.
 | T | Walk to the marker by yourself |
 | V | Camera near or far |
 | H | Horn |
+| Z, C, X | Indicators, hazard lights |
+| F | Pockets |
+| L | Torch |
+| U | Keep the umbrella closed, or let it open |
 | Esc | Pause |
 
 **On a phone or tablet**, hold it sideways: a thumbstick appears under your left thumb, drag on the right to look, and the buttons change when you get into a car.
 
 Every key can be changed. Other options: picture quality, text size, high contrast, orange and blue instead of red and green, subtitles, how long messages stay, a slower town, slow work without holding a key, a calm camera, and a separate volume for dialogue, music, effects and the town. Gamepads are supported but have not been tested on real hardware.
 
-**Saving** is automatic, in your browser, on your device. Nothing is sent anywhere. Games saved in version 1.0 carry on.
+**Saving** is automatic, in your browser, on your device. Nothing is sent anywhere. Games saved in earlier versions carry on.
 
 ## How AI is used
 
@@ -114,7 +119,7 @@ Every key can be changed. Other options: picture quality, text size, high contra
 
 | Tool | What it did |
 |---|---|
-| **Claude Opus 5.5** in **Claude Code** | Design, all the game code, story and dialogue, shaders, sound synthesis, build tools, tests and documentation, directed by Talal Khawaja, who set the goals, played development builds and reported what was wrong |
+| **Claude Opus 5.5 and 5.6** in **Claude Code** | Design, all the game code, story and dialogue, shaders, sound synthesis, build tools, tests and documentation, directed by Talal Khawaja, who set the goals, played development builds and reported what was wrong |
 | **Kokoro-82M** (open speech model, Apache-2.0), run on our own laptop | Every voice. See below |
 | **Whisper small** (open speech recogniser), run on our own laptop | Checked that the spoken words are clear |
 
@@ -136,7 +141,7 @@ The voices are **synthetic, not actors**. Our own lines were spoken in advance b
 
 ### 4. Checking it
 
-Claude also wrote the tests: 179 rule tests that play the game without a screen, browser tests that press real keys, and scripted players that finish whole games. These are automated. They do not tell us whether the game is fun. See [docs/TESTING.md](docs/TESTING.md).
+Claude also wrote the tests: 432 rule tests that play the game without a screen, browser tests that press real keys, and scripted players that finish whole games. These are automated. They do not tell us whether the game is fun. See [docs/TESTING.md](docs/TESTING.md).
 
 ## Run it yourself
 
@@ -148,7 +153,7 @@ cd hearsay
 npm ci
 npm run dev        # play at http://localhost:5178
 npm run build      # writes dist/, which any static web server can serve
-npm test           # 179 rule tests; takes 20 to 40 minutes
+npm test           # 432 rule tests; can take over an hour on a laptop
 npm run browser    # plays the built game in Chrome
 npm run bots 2     # whole games by six kinds of scripted player
 ```
@@ -159,7 +164,7 @@ npm run bots 2     # whole games by six kinds of scripted player
 npm run build && node tools/site.mjs packed && node tools/same.mjs packed site
 ```
 
-`site/` is the copy that the public address serves. The command builds the source and compares all 276 files with it. GitHub runs the same check and the rule tests on every push, under [Actions](https://github.com/kmt9967/hearsay/actions).
+`site/` is the copy that the public address serves. The command builds the source and compares all 414 files with it. GitHub runs the same check and the rule tests on every push, under [Actions](https://github.com/kmt9967/hearsay/actions).
 
 ## How it is built
 
@@ -177,15 +182,18 @@ npm run build && node tools/site.mjs packed && node tools/same.mjs packed site
 | `site` | The published build |
 | `docs` | [Architecture](docs/ARCHITECTURE.md), [the people's minds](docs/AI.md), [design](docs/DESIGN.md), [the town](docs/TOWN.md), [testing](docs/TESTING.md), [assets](docs/ASSETS.md), [voices](docs/audio/VOICES.md) |
 
-This repository is a clean copy of the released source. It was developed in a private repository between 15 and 19 December 2026; the code here is the same, laid out with Prettier, and builds the same files.
+This repository is a clean copy of the released source. It has been developed in a private repository since 15 December 2026; the code here is the same, laid out with Prettier, and builds the same files.
 
 ## What we know is missing
 
 - **No real phone has been tested.** The touch controls were checked in Chrome's phone emulation only.
-- **Speed depends on your computer.** On our test laptop (Intel Core i5-8350U, UHD 620 graphics) the live game ran at 21 to 29 frames a second on Medium, held to 30; it is slower when the laptop is hot. Lower the picture quality under Options if it is slow.
-- **The first visit is long:** about 26 MB before you can play, 16 to 23 seconds on our laptop, and more as you meet people.
-- Most buildings are fronts only. Fourteen places can be entered.
-- **Small faults we found while filming, still in 2.2.0.** A haircut from the barber sits too far forward on the head (hats and the hair you start with fit). On the touch controls, the Gas button slides over Brake while you hold it, and a status box covers part of the SHOP menu; the controls still work. A car stopped across a kerb stays level, so its wheels on the road side can hang up to 14 cm above the ground.
+- **Speed depends on your computer.** On our test laptop (Intel Core i5-8350U, UHD 620 graphics) the game runs at about 20 to 28 frames a second on Medium, held to 30; it is slower when the laptop is hot. Lower the picture quality under Options if it is slow.
+- **The first visit takes a while:** about 19 MB before you can play, and more as you meet people.
+- **A computer that slows itself down when hot starts slowly:** now and then 20 to 30 seconds on our laptop. The loading screen says so.
+- Most buildings are fronts only. At five big ones people go in and out by the door, but it stays shut for you.
+- **You cannot go into the townspeople's own homes,** only knock. Five of the eight open houses are lived in by passers-by.
+- **Small faults we know of in 2.3.0.** The text of the task panel can run over the marker's label at the top left. Some shop names are missing on the big map in a small window. In the water people keep their shoes on, and nobody but you swims. Guests clap without moving their hands. Once, in two browsers started together, walls and ground came up black; we have not seen it again and do not know the cause.
+- **Nobody has judged the sound by ear** for the voices, music and effects added since 2.2.0. Software checked that every sentence has a recording.
 - Physics and some animation are simplified; it is not a full physics simulation.
 - No structured playtest with outside players yet.
 - English only. Needs a browser with WebGL 2. Tested in Chrome on Windows.

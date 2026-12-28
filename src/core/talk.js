@@ -6,6 +6,7 @@ import { clamp, dist } from './rng.js';
 import { CLUES } from './case.js';
 import { FIXED, SAY } from './speech.js';
 import { OWN } from './words.js';
+import { sore, sorry } from './puddles.js';
 import { canSpeak, hear, remember, sendWord, spurn, wordTargets } from './will.js';
 
 export function tone(state, id) {
@@ -31,6 +32,7 @@ export function options(game, id) {
       { id: 'pay', label: `Pay what they ask (${m.demand.amount})`, off: s.money < m.demand.amount },
       { id: 'refuse', label: 'Tell them to go ahead and talk' },
     );
+  if (sore(s, id)) out.push({ id: 'sorry', label: 'Say sorry for soaking them' });
   out.push({ id: 'ask', label: 'What are people saying?' });
   if (!p.warden)
     for (const c of s.clues)
@@ -95,6 +97,11 @@ export function choose(game, id, choice) {
       return { text: `"${SAY.smeared(sm)} ${fire}"`, mood: 'good' };
     }
     return { text: `"${best ? retell(id, best) : OWN[id].none} ${fire}"` };
+  }
+  if (verb === 'sorry') {
+    if (!sore(s, id)) return { text: `"${FIXED.nothing}"` };
+    const r = sorry(game, id);
+    return { text: `"${r.text}"`, mood: r.lets ? 'good' : '' };
   }
   if (verb === 'show') {
     const strength = 0.34;

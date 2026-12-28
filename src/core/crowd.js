@@ -8,6 +8,7 @@ import { witness } from './mind.js';
 import { remember } from './will.js';
 import { WARDENS } from './law.js';
 import { bumpWalker, R } from './walkers.js';
+import { passing } from './halls.js';
 
 export const ME = .45,
   THEM = .36,
@@ -66,6 +67,8 @@ export function around(game, p, x = 0, z = 0, goal = null) {
   return { people: list, close };
 }
 
+/** Somebody who has waited for you in a doorway as long as they mean to. */
+const shoving = (n) => n.barred >= 6 && !!n.path?.[0]?.garden;
 /** One step: keep everyone apart and see who walked into whom. */
 export function jostle(game, dt) {
   const s = game.state,
@@ -73,8 +76,8 @@ export function jostle(game, dt) {
     out = [];
   for (const c of CAST) {
     const n = s.npcs[c.id];
-    if (!n.inside && !n.riding) out.push([c.id, n]);
-  }
+    if (!n.inside && !n.riding && !passing(n)) out.push([c.id, n]);
+  } /* in a narrow hall they squeeze past: pushed apart there, one of them came out through the wall */
   for (let i = 0; i < out.length; i++)
     for (let j = i + 1; j < out.length; j++) {
       // each other: the one walking gives way to the one standing
@@ -96,8 +99,31 @@ export function jostle(game, dt) {
       if (wa) collide(a, THEM);
       if (wa < 1) collide(b, THEM);
     }
-  if (p.car || p.hidden) return;
+  if (p.car || p.hidden || p.lv > 1.5) return;
+  for (const n of [...Object.values(s.npcs), ...(s.walkers ?? [])]) {
+    // in a doorway it is you who gives way: held off while they wait for you, moved to one side when they have waited long enough
+    if (n.inside || n.riding || (!shoving(n) && !passing(n))) continue;
+    const dx = p.x - n.x,
+      dz = p.z - n.z,
+      d = Math.hypot(dx, dz),
+      over = ME + THEM - d;
+    if (over <= 0) continue;
+    if (!shoving(n)) {
+      p.x += (d > 1e-6 ? dx / d : 1) * over;
+      p.z += (d > 1e-6 ? dz / d : 0) * over;
+    } else {
+      const q = n.path[0],
+        l = Math.hypot(q.x - n.x, q.z - n.z) || 1,
+        sx = (q.z - n.z) / l,
+        sz = -(q.x - n.x) / l,
+        o = (dx * sx + dz * sz >= 0 ? 1 : -1) * Math.min(over, 2.2 * dt);
+      p.x += sx * o;
+      p.z += sz * o;
+    }
+    collide(p, ME);
+  }
   for (const [id, n] of out) {
+    if (shoving(n)) continue;
     const dx = n.x - p.x,
       dz = n.z - p.z,
       d = Math.hypot(dx, dz),
@@ -127,7 +153,7 @@ export function jostle(game, dt) {
   }
   for (const w of s.walkers ?? []) {
     // passers-by: solid too, and they take a bump their own way
-    if (w.inside) continue;
+    if (w.inside || shoving(w) || passing(w)) continue;
     const dx = w.x - p.x,
       dz = w.z - p.z,
       d = Math.hypot(dx, dz),

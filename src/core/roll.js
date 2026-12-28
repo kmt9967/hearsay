@@ -25,6 +25,7 @@ const G = 9.81,
     scout: 1.83,
     wagon: 1.46,
     boxtruck: 2.66,
+    bus: 2.85,
     hatch: 1.48,
   }; /* the models' own heights (assets/cars/cars.json), so a car lies on its roof and not in the road */
 /** The box: half the track, the height of its middle, its whole height, and how hard it is to turn (per kilo). */
@@ -101,7 +102,7 @@ export function roll(game, c, dt) {
   const air = (c.h ?? 0) > .03,
     b = box(c);
   // Sideways into a kerb: the wheels stop, the body does not.
-  if (!c.roll && !hill && Math.abs(c.u ?? 0) > 4) {
+  if (!c.roll && !hill && !c.lv && Math.abs(c.u ?? 0) > 4) {
     const s = Math.sign(c.u),
       x = c.x + Math.cos(c.a) * s * (b.t + .1),
       z = c.z - Math.sin(c.a) * s * (b.t + .1);

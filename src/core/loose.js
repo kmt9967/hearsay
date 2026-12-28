@@ -15,8 +15,11 @@ export const LOOSE = {
   crate: { r: .32, h: .52, m: 14, drag: 6, breaks: 6.5 },
   box: { r: .26, h: .4, m: 2, drag: 5 },
   cone: { r: .19, h: .7, m: 3, drag: 4.5 },
+  barrier: { r: .46, h: .95, m: 11, drag: 5.5 },
 };
 const free = (x, z, r) => !inWall({ x, z }, r) && !roomAt(x, z) && ![...nearby(x, z, r)].some((o) => overlap({ x, z }, r, o));
+/** Where the pavement is up: a small hole by the wall, clear of the line people walk. */
+export const DIGS = [];
 /** Where each one belongs. Its own dice: nothing else in town moves because of these. */
 export const THINGS = (() => {
   const rng = new Rng(4417),
@@ -56,11 +59,47 @@ export const THINGS = (() => {
     }
   for (const [x, z, dx, dz, n] of [
     [330, 244, 2.2, 0, 5],
-    [428, 168, 0, 2.2, 4],
+    [360, 262, 2.2, 0, 4],
     [150, 262, 2.2, 0, 4],
     [390, 262, 2.2, 0, 4],
   ])
-    for (let k = 0; k < n; k++) put('cone', x + dx * k, z + dz * k); // the quays and the car park
+    for (let k = 0; k < n; k++) put('cone', x + dx * k, z + dz * k); // the quays
+  for (const [i, j, side] of [
+    [5, 3, 's'],
+    [8, 1, 's'],
+    [3, 2, 'n'],
+    [2, 3, 's'],
+    [4, 2, 's'],
+    [5, 4, 'n'],
+    [1, 3, 'n'],
+  ]) {
+    // pipes being mended: always after everything else, since saved games know these by number
+    const x0 = ROAD + i * PITCH,
+      z = side === 's' ? j * PITCH + ROAD + 31 : j * PITCH + ROAD + 1;
+    for (const t of [7, 11, 22, 25, 15]) {
+      const x = x0 + t;
+      if (
+        ![
+          [-1.5, 0],
+          [0, 0],
+          [1.5, 0],
+        ].every(([a, b]) => free(x + a, z + b, .85)) ||
+        ![-.55, .55].every((a) => free(x + a, z + (side === 's' ? .95 : -.95), LOOSE.barrier.r + .14)) ||
+        doors.some((d) => Math.hypot(d.x - x, d.z - z) < 5) ||
+        out.some((o) => Math.hypot(o.x - x, o.z - z) < 2.6)
+      )
+        continue;
+      DIGS.push({ x, z, side });
+      const o = side === 's' ? 1 : -1,
+        n = out.length;
+      put('barrier', x - .55, z + o * .95);
+      put('barrier', x + .55, z + o * .95);
+      put('cone', x - 1.45, z + o * .3);
+      put('cone', x + 1.45, z + o * .3);
+      for (const q of out.slice(n)) q.a = o > 0 ? 0 : 3.14;
+      break;
+    }
+  }
   return out;
 })();
 const CELL = 24,
@@ -86,7 +125,8 @@ export function updateLoose(game, dt) {
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const n of index.get(`${ci + i},${cj + j}`) ?? []) here.add(n);
   if (!here.size) return;
   const cars = [...s.cars, ...s.traffic].filter(
-    (c) => (Math.abs(c.v) > .3 || Math.abs(c.u ?? 0) > .3 || c.w) && Math.hypot(c.x - you.x, c.z - you.z) < NEAR,
+    (c) =>
+      !(c.lv > 1.5) && (Math.abs(c.v) > .3 || Math.abs(c.u ?? 0) > .3 || c.w) && Math.hypot(c.x - you.x, c.z - you.z) < NEAR,
   );
   const people = [...(you.car || you.sitting ? [] : [you]), ...Object.values(s.npcs), ...s.walkers].filter(
     (p) => !p.inside && !p.riding && !(p.down > 0) && Math.hypot(p.x - you.x, p.z - you.z) < NEAR,

@@ -35,6 +35,18 @@ export const CLIPS = {
   crouch: 'crouch_idle',
   crouchIn: 'crouch_in',
   crouchOut: 'crouch_out',
+  // Gaits from slowest to fastest (people.js picks the two either side of the speed), turns on the spot, a chair, and moving when hurt.
+  slow: 'walk_slow_01',
+  stroll: 'walk_stroll_01',
+  fast: 'walk_fast_01',
+  jog: 'run_slow_01',
+  sprint: 'run_fast_01',
+  limp: 'walk_bruised',
+  hobble: 'run_injured',
+  turnL: 'turn_left_90',
+  turnR: 'turn_right_90',
+  sitDown: 'sit_down_chair_01',
+  standUp: 'sit_stand_up_chair_01',
 };
 /** Played once from the start whenever it comes up. */
 export const ONCE = new Set(['shrug', 'laugh', 'nod', 'nod2', 'no', 'think', 'wave', 'scratch', 'stretch', 'face']);

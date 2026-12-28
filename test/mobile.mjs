@@ -341,7 +341,20 @@ await step('driving on a phone: the speed shows and covers no control', async ()
   assert.ok(r.n.includes('speed'), 'no speed');
   assert.match(speed, /\d/);
   assert.deepEqual(r.out, []);
-  return speed;
+  const arrow = await get(() => {
+    const q = document.querySelector('#speed .sig').getBoundingClientRect();
+    return { x: q.x + q.width / 2, y: q.y + q.height / 2, w: q.width };
+  }); // tap an arrow to indicate, tap again to stop
+  await page.touchscreen.tap(arrow.x, arrow.y);
+  await page.waitForTimeout(200);
+  const on = await get(() => hearsay.signal.side);
+  await page.touchscreen.tap(arrow.x, arrow.y);
+  await page.waitForTimeout(200);
+  const off = await get(() => hearsay.signal.side);
+  assert.equal(on, 1, 'tapping the left arrow puts the indicator on');
+  assert.equal(off, 0, 'a second tap turns it off');
+  assert.ok(arrow.w >= 40, `the arrow's target is ${arrow.w} px wide`);
+  return `${speed}; arrows tap on and off (${Math.round(arrow.w)} px)`;
 });
 
 await step('a car on its side: get out and hold the button to heave it upright', async () => {
@@ -416,11 +429,87 @@ await step('eating at the diner by tapping', async () => {
   await li.waitFor({ timeout: 8000 });
   await page.screenshot({ path: 'shots/mobile-diner.png' });
   await li.tap();
-  await until(() => hearsay.game.state.money < 50 && hearsay.game.state.player.hp > 40, 6000);
+  await until(() => hearsay.game.state.money < 50, 6000);
+  assert.ok(await get(() => !!hearsay.game.state.player.tray), 'no plate in your hands');
+  await get(() => {
+    const g = hearsay.game,
+      p = g.state.player;
+    for (let x = -12; x <= 12; x += .5)
+      for (let z = -8; z <= 8; z += .5) {
+        const was = { x: p.x, z: p.z };
+        p.x = 464.5 + x;
+        p.z = 102 + z;
+        if (g.roomActions().some((a) => a.id.startsWith('dine:'))) return;
+        Object.assign(p, was);
+      }
+  });
+  const sit = page
+    .locator('#prompts li')
+    .filter({ hasText: /Sit down and eat/ })
+    .first();
+  await sit.waitFor({ timeout: 8000 });
+  await sit.tap();
+  await until(() => hearsay.game.state.player.sitting && hearsay.game.state.player.hp > 45, 20000);
+  await page.screenshot({ path: 'shots/mobile-meal.png' });
   const r = await clash();
   assert.deepEqual(r.out, []);
 });
 
+await step('a shot at pool with one finger to aim and one held on the button', async () => {
+  const { ROOMS } = await import('../src/core/rooms.js'),
+    r = ROOMS.bar,
+    d = r.door,
+    spot = r.at(8.6, 6),
+    put = (x, z) => get(([x, z]) => Object.assign(hearsay.game.state.player, { x, z, vx: 0, vz: 0 }), [x, z]);
+  await get(() => {
+    const s = hearsay.game.state;
+    s.t = Math.floor(s.t / 480) * 480 + 18 * 20;
+    s.pool = null;
+    s.money = 50;
+    Object.assign(s.player, { car: null, move: null, sitting: null, tray: null, home: null });
+  });
+  for (let i = 0; i < 14; i++) {
+    await put(d.x, d.z + d.out * (1.4 - .2 * i));
+    await page.waitForTimeout(50);
+  }
+  await until(() => hearsay.game.state.player.room === 'bar', 8000);
+  await put(spot.x, spot.z);
+  await page.waitForTimeout(500);
+  if (await get(() => !!hearsay.game.state.pool?.on)) {
+    await get(() => hearsay.act('cue:ask'));
+    await page.waitForTimeout(800);
+  }
+  const solo = page
+    .locator('#prompts li')
+    .filter({ hasText: /Knock the balls/ })
+    .first();
+  await solo.waitFor({ timeout: 8000 });
+  await solo.tap();
+  await until(() => hearsay.game.state.pool?.phase === 'aim', 15000);
+  await page.waitForTimeout(900);
+  const aim = await get(() => hearsay.game.state.pool.aim);
+  await touch('touchStart', [[1, 480, 150]]);
+  for (let k = 1; k <= 6; k++) {
+    await touch('touchMove', [[1, 480 + k * 7, 150]]);
+    await page.waitForTimeout(30);
+  }
+  await touch('touchEnd', []);
+  await page.waitForTimeout(300);
+  assert.ok(Math.abs((await get(() => hearsay.game.state.pool.aim)) - aim) > .02, 'a finger does not aim');
+  await page.screenshot({ path: 'shots/mobile-pool.png' });
+  const q = await box('#prompts li');
+  await touch('touchStart', [[2, q.x, q.y]]);
+  await page.waitForTimeout(800);
+  assert.ok((await get(() => hearsay.game.state.pool.draw)) > .2, 'the cue is not drawn back');
+  await page.screenshot({ path: 'shots/mobile-pool-drawn.png' });
+  await touch('touchEnd', []);
+  await until(() => hearsay.game.state.pool.shots === 1, 4000);
+  const c = await clash();
+  assert.deepEqual(c.out, []);
+  await until(() => hearsay.game.state.pool.phase === 'aim', 20000);
+  await get(() => hearsay.act('cue:quit'));
+  await until(() => !hearsay.game.state.pool.on, 4000);
+});
 await step('upright, it asks you to turn the phone', async () => {
   await page.setViewportSize({
     width: 390,

@@ -5,9 +5,12 @@ import { dist } from '../core/rng.js';
 import { tone } from '../core/talk.js';
 import { paperCry } from '../core/speech.js';
 import { MORE } from '../core/greets.js';
-import { CHASE, fits, OWN, STRANGERS } from '../core/words.js';
+import { CHASE, DAY, fits, OWN, STRANGERS } from '../core/words.js';
 import { DOORS } from '../core/city.js';
 import { TALKS } from '../core/scenes.js';
+import { brolly } from '../core/walkers.js';
+import { streetTalks } from '../core/street.js';
+import { atTable } from '../core/calls.js';
 import { RANK } from './voices.js';
 
 const WHICH = { cold: 0, plain: 1, warm: 2 },
@@ -31,6 +34,71 @@ export class Chatter {
   part() {
     this.scene = null;
     this.app.view?.people?.facing.clear();
+    if (this.app.view?.people) this.app.view.people.street = null;
+  }
+  /** People standing in the street together, near enough to overhear: what is going round town first, else this and that. */
+  group() {
+    const { game } = this.app,
+      s = game.state,
+      you = s.player;
+    let best = null;
+    if (you.home) {
+      const two = atTable(s, you.home);
+      return two && Math.abs((you.lv ?? 0) - (two.w.lv ?? 0)) < 1.5
+        ? { w: two.w, mate: two.host, all: [two.w, two.host], house: you.home }
+        : null;
+    } /* two friends at a table, and you in the house */
+    if (you.ride?.phase === 'on') {
+      /* on the bus: two who are riding with you, sitting near each other */
+      const on = s.walkers.filter((w) => w.ride?.bus === you.ride.bus && w.ride.phase === 'on' && w.ride.to !== null);
+      for (const w of on) {
+        const mate = on.find((o) => o.voice !== w.voice && dist(o, w) < 4.5);
+        if (mate) return { w, mate, all: [w, mate], bus: you.ride.bus };
+      }
+      return null;
+    }
+    for (const w of s.walkers ?? []) {
+      if (!(w.chat > 6) || !w.with || w.inside || w.down > 0 || w.flee > 0 || w.sit) continue;
+      const d = dist(w, you);
+      if (d > 12 || d < 1 || (best && d > best.d) || !sees(w, you)) continue;
+      const mates = s.walkers.filter(
+          (o) => o !== w && !o.inside && o.chat > 6 && !(o.down > 0) && !(o.flee > 0) && dist(o, w) < 2.6,
+        ),
+        mate = mates.find((o) => o.voice !== w.voice);
+      if (mate) best = { d, w, mate, all: [w, ...mates] };
+    }
+    return best;
+  }
+  async overhear({ w, mate, all, house, bus }, talk) {
+    const { hud, view, sound } = this.app,
+      scene = (this.scene = {});
+    this.told.set(talk.lines[0], performance.now());
+    const S = (view.people.street = { all: new Set(all.map((o) => o.id)), says: null, known: talk.on === 'known' });
+    await Promise.all([w, mate].map((o) => Promise.race([sound.voices.more(o.voice), new Promise((r) => setTimeout(r, 4000))])));
+    for (const [i, text] of talk.lines.entries()) {
+      const who = i % 2 ? mate : w;
+      if (
+        this.scene !== scene ||
+        this.app.now !== 'play' ||
+        (house
+          ? this.app.game.state.player.home !== house || !atTable(this.app.game.state, house)
+          : bus
+            ? this.app.game.state.player.ride?.bus !== bus || [w, mate].some((n) => n.ride?.bus !== bus || n.ride.phase !== 'on')
+            : [w, mate].some((n) => n.inside || n.down > 0 || n.flee > 0 || !(n.chat > 0))) ||
+        dist(w, mate) > (bus ? 6 : 4)
+      )
+        break;
+      const speech = hud.stranger(who, text, talk.on === 'known' ? 'bad' : talk.on === 'liked' ? 'good' : '');
+      if (!speech) break;
+      S.says = who.id;
+      await speech.done;
+      S.says = null;
+      await new Promise((r) => setTimeout(r, 220 + ((text.length * 37) % 330)));
+    }
+    if (this.scene === scene) {
+      this.part();
+      this.talk = 5 + Math.random() * 7;
+    }
   }
   /** Two neighbours standing near you have a short talk. Each line waits for the one before; if they walk apart or you step in, it ends. */
   async chat([a, b, ...lines]) {
@@ -105,13 +173,22 @@ export class Chatter {
     }
     if (!held) this.horn = 1.2;
     this.talk -= .25;
-    if (!busy && !this.scene && this.talk < 0 && !you.car && !you.hidden) {
+    if (!busy && !this.scene && this.talk < 0 && !you.car && (!you.hidden || you.ride?.phase === 'on')) {
       const can = TALKS.filter(([a, b]) => {
         const A = s.npcs[a],
           B = s.npcs[b];
         return free(a) && free(b) && !A.moving && !B.moving && dist(A, B) < 6 && dist(A, you) < 17 && sees(A, you);
       }).sort((x, y) => (this.told.get(x[2]) ?? 0) - (this.told.get(y[2]) ?? 0))[0];
       if (can && performance.now() - (this.told.get(can[2]) ?? -1e9) > 400000) return void this.chat(can);
+      const g = this.group();
+      if (g) {
+        const { news, any } = streetTalks(s, game.look(), game.hour()),
+          old = (q) => performance.now() - (this.told.get(q.lines[0]) ?? -1e9),
+          pick =
+            news.filter((q) => old(q) > 240000)[0] ??
+            any.filter((q) => old(q) > 400000).sort((x, y) => old(y) - old(x) || Math.random() - .5)[0];
+        if (pick) return void this.overhear(g, pick);
+      }
       this.talk = 1;
     }
     const hour = game.hour(),
@@ -128,6 +205,21 @@ export class Chatter {
       return void sound.voices.say('crier', paperCry(s.papers[0].top), { at: () => ({ ...stand, y: 1.6 }), rank: RANK.NOTICE });
     }
     if (busy || this.scene || after.length || you.car || you.hidden) return;
+    const rain = game.weather().rain ?? 0;
+    if (rain < .3) this.dry = true; /* the start of a shower: somebody near you without an umbrella has a word to say about it */
+    if (rain > .45 && this.dry) {
+      const w = s.walkers?.find(
+        (q, k) =>
+          !q.inside && !q.drive && !(q.down > 0) && !(q.flee > 0) && !brolly(k, game.day()) && dist(q, you) < 14 && sees(q, you),
+      );
+      if (w) {
+        this.dry = false;
+        return void sound.voices.say(w.voice, DAY.rain[this.turn++ % 2], {
+          at: () => ({ x: w.x, y: 1.5, z: w.z }),
+          rank: RANK.CHAT,
+        });
+      }
+    }
     if (this.wait < 0)
       for (const p of CAST) {
         const n = s.npcs[p.id],

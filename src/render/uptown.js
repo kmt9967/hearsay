@@ -1,14 +1,16 @@
 // Uptown and the town's trades: the yards of the detached houses on the hill (lawns, picket fences, drives, garages, porches,
 // mailboxes with their numbers), and the courthouse, fire station, filling station, car dealer and car park.
 // Whatever stands in the way is marked with m.hold(), so tools/solids.mjs makes it solid in the rules too.
+import { spill, tube } from './spill.js';
 import { BUILDINGS, LANDMARK, ROAD, blockRect } from '../core/city.js';
+import { drawPump } from './pumps.js';
 import { LABEL } from './lettering.js';
 import { shade } from './mesh.js';
 
 const Y = .14,
   WHITE = '#f4f1e8',
   LAWN = '#9bbd6a',
-  HEDGE = '#4f6e3a';
+  HEDGE = '#86a562';
 const flat = (m, x0, z0, x1, z1, y, mat, t) => {
   if (x1 > x0 && z1 > z0) m.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], mat, t);
 };
@@ -135,12 +137,14 @@ export function yard(m, h, far) {
     });
   m.hold('porch', cx, mz, 0, () => {
     m.box(cx - .8, Y, pz0, cx + .8, top, pz1, 'planks', '#c9b89c');
-    for (let k = 0; k < 2; k++) {
-      const e = n ? pz0 - .32 * (k + 1) : pz1 + .32 * (k + 1),
-        f = n ? pz0 : pz1;
-      m.box(cx - .8, Y, Math.min(e, f), cx + .8, top - .18 * (k + 1), Math.max(e, f), 'planks', '#bfae92');
-    }
   });
+  for (let k = 0; k < 2; k++) {
+    const e = n ? pz0 - .32 * (k + 1) : pz1 + .32 * (k + 1),
+      f = n ? pz0 : pz1,
+      y = top - .18 * (k + 1);
+    m.box(cx - .8, Y, Math.min(e, f), cx + .8, y, Math.max(e, f), 'planks', '#bfae92');
+    m.solids?.push({ kind: 'step', x: cx, z: (e + f) / 2, a: 0, w: .8, d: Math.abs(e - f) / 2, top: y });
+  } /* each step a thing of its own, so you walk up them */
   m.box(w0 - .2, Y + roof, n ? pz0 - .25 : hz, w1 + .2, Y + roof + .12, n ? hz : pz1 + .25, 'slate', '#7d8590');
   m.box(
     w0 - .2,
@@ -433,36 +437,17 @@ export function landmark(m, g, i, j, far) {
         LABEL.sign(2),
       );
     }
+    if (far)
+      for (const v of [c0 + 3.4, c1 - 3.4])
+        for (const u of [a + 3.4, (a + e) / 2, e - 3.4]) {
+          spill(u, v, 0, 0, '#eef4ff', 1.15, 8.5);
+          tube(u, top - .04, v, 2.4, .08, .7, 0, '#f2f6ff');
+        } /* the lamps under the canopy */
     for (const z of [c0 + 3.4, c1 - 3.4]) {
-      m.box(a + 2.4, Y, z - .8, e - 2.4, Y + .2, z + .8, 'concrete', '#d4cfc4');
+      flat(m, a + 2.4, z - .8, e - 2.4, z + .8, Y + .025, 'concrete', '#e0dbd0');
+      for (const u of [z - .8, z + .68]) flat(m, a + 2.4, u, e - 2.4, u + .12, Y + .03, 'paint', '#d8b23a');
       for (const x of [a + 4.5, e - 4.5])
-        m.hold('pump', x, z, 0, () => {
-          m.box(
-            x - .45,
-            Y + .2,
-            z - .3,
-            x + .45,
-            Y + 1.75,
-            z + .3,
-            'paint',
-            ['#b8312a', '#1f5a8a'][x < (a + e) / 2 ? 0 : 1],
-          );
-          m.box(x - .48, Y + 1.75, z - .33, x + .48, Y + 2.05, z + .33, 'paint', '#f2efe8');
-          if (!far)
-            for (const s of [-1, 1]) {
-              g.quad(
-                [x - .3, Y + 1.1, z + s * .31],
-                [x + .3, Y + 1.1, z + s * .31],
-                [x + .3, Y + 1.55, z + s * .31],
-                [x - .3, Y + 1.55, z + s * .31],
-                0,
-                s,
-                1,
-                x * 7 + z,
-              );
-              m.bar([x + .38, Y + 1.2, z + s * .31], [x + .55, Y + .6, z + s * .5], .03, 'iron', '#202020');
-            }
-        });
+        m.hold('pump', x, z, 0, () => drawPump(m, g, x, Y, z, x < (a + e) / 2 ? '#b8312a' : '#1f5a8a', far));
     }
   }
   if (kind === 'motors') {

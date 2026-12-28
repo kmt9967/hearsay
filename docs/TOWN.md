@@ -59,10 +59,10 @@ The old town is drawn exactly as before: the new parts use their own random seed
 
 ## Not done
 
-- **Most east buildings are fronts only.** You can go into the diner, the grocery, the Grand Hotel, the clothes shop, the Oyster Shack and one flat; not the motel, the bank, the petrol station or the offices.
+- **Most buildings are fronts only.** Since 2.3.0 you can go into 17 shops and other rooms, eight houses uptown and the multi-storey car park; not the motel, the bank or the offices.
 - **Traffic and passers-by stay in town;** only you and the cars you drive go into the hills.
 - **No marina or boardwalk** on the beach.
-- **Trees in the hills are flat cards,** which shows when you stand beside one, and on steep slopes some trunks don't quite meet the ground.
+- **Far trees in the hills are flat pictures.** The nearest ones are real since 2.3.0.
 - **Nothing streams:** the whole town is loaded at the start.
 
 - **Hills in town:** Port Townsend's bluff is not modelled inside the town itself. The ground stays flat apart from kerbs, because the rules for walking, driving, collisions, ragdolls and line of sight all assume it.

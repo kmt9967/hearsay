@@ -6,6 +6,8 @@ import { tone } from './talk.js';
 import { MEMORY, recall } from './will.js';
 import { ANSWER, fits, OWN, SMALL } from './words.js';
 import { MORE } from './greets.js';
+import { STREET } from './scenes.js';
+import { pointsAtPlayer } from './mind.js';
 
 const at = (id) => CAST.findIndex((p) => p.id === id);
 /** A greeting for how they feel about you; another one each time you come back. */
@@ -63,4 +65,66 @@ export function ride(game, id) {
     own[at(id) % own.length],
     own[(at(id) + 1) % own.length],
   ];
+}
+const GRAVE = {
+    theft: 'theft',
+    breakin: 'crime',
+    knock: 'knock',
+    smuggle: 'crime',
+    shove: 'shove',
+    smash: 'smash',
+    trespass: 'crime',
+    shoplift: 'crime',
+  },
+  KIND = new Set(['kindness', 'round', 'story']);
+/** What strangers in the street have to talk about: whatever has gone round at least four of the people whose word counts, the newest first,
+ *  and whether you, dressed as you are, are the one it is about. Reads the minds; changes nothing. */
+export function talkOfTown(state, look, enough = 4) {
+  const you = (b) =>
+    b.coat
+      ? pointsAtPlayer({ ...b, who: null }, look) > .5
+      : b.who === 'player'; /* strangers know a coat, not a face: change it and they do not know you */
+  const heard = new Map(),
+    on = new Set();
+  let bad = 0,
+    good = 0;
+  for (const m of Object.values(state.minds)) {
+    let b1 = false,
+      g1 = false;
+    for (const [id, b] of Object.entries(m.beliefs)) {
+      const q = heard.get(id) ?? { n: 0, t: 0, kind: b.kind };
+      q.n++;
+      q.t = Math.max(q.t, b.t);
+      heard.set(id, q);
+      if (you(b)) {
+        if (b.good) g1 ||= KIND.has(b.kind);
+        else if (b.sev >= 2) b1 = true;
+      }
+    }
+    bad += b1;
+    good += g1;
+  }
+  for (const q of [...heard.values()]
+    .filter((h) => h.n >= enough && state.t - h.t < 480)
+    .sort((a, b) => b.t - a.t)
+    .slice(0, 3)) {
+    if (GRAVE[q.kind]) on.add(GRAVE[q.kind]);
+    if (KIND.has(q.kind)) on.add('kindness');
+  }
+  if (bad >= enough + 1) on.add('known');
+  else if (good >= enough + 1) on.add('liked');
+  return on;
+}
+/** The talks that fit now. News goes before small talk. */
+export function streetTalks(state, look, hour) {
+  const on = talkOfTown(state, look),
+    news = STREET.filter((q) => on.has(q.on)),
+    any = STREET.filter(
+      (q) =>
+        !q.on ||
+        (q.on === 'case' && !state.ended) ||
+        (q.on === 'morning' && hour >= 5 && hour < 9) ||
+        (q.on === 'evening' && hour >= 18),
+    );
+  return { news, any };
 }

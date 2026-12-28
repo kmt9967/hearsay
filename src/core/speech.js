@@ -3,17 +3,37 @@
 import { BY_ID, CAST, JURORS, SUSPECTS } from './cast.js';
 import { MOTIVE } from './case.js';
 import { ENDINGS, GREET, INTRO } from './lines.js';
-import { COATS, KINDS, PAINTS } from './mind.js';
+import { COATS, KINDS, PAINTS, WHEEL } from './mind.js';
+export { WHEEL };
 import { comesToNight } from './night.js';
 import { ERRANDS } from './people.js';
 import { called } from './city.js';
 import { MEMORY } from './will.js';
 import { REACT, temperOf } from './crowd.js';
 import { WAY, phrase } from './ways.js';
-import { TALKS } from './scenes.js';
+import { STREET, TALKS } from './scenes.js';
 import { MORE } from './greets.js';
-import { JOBS, ANSWER, CAUGHT, CHASE, CROWD, HELPED, HURT, LOST, OWN, SMALL, STRANGERS, JACKED, PASSER } from './words.js';
+import {
+  JOBS,
+  ANSWER,
+  CAUGHT,
+  CHASE,
+  CROWD,
+  HELPED,
+  HURT,
+  LOST,
+  OWN,
+  SMALL,
+  STRANGERS,
+  JACKED,
+  PASSER,
+  HOUSE,
+  DAY,
+} from './words.js';
 import { COUNTER } from './counter.js';
+import { SOAKED, SORRY } from './puddles.js';
+import { DRIPPING, SWIMMING, WAITING } from './sea.js';
+import { DOORSTEP, MOVE_ON } from './doorsteps.js';
 
 const name = (id) => BY_ID[id].name,
   first = (id) => name(id).split(' ')[0],
@@ -171,6 +191,7 @@ export function yours(choice, culprit) {
       story: 'Print my side of it.',
       gift: 'This is for you.',
       drink: 'Let me buy you a drink.',
+      sorry: 'I am sorry about the puddle.',
       rumour: who ? `I think it was ${who}. I am sure of it.` : 'Can I tell you something?',
       bye: 'Goodbye.',
     }[verb] || null
@@ -180,7 +201,12 @@ export const SPEECH = {
   proof: (c) => `I did not burn the Marigold. ${name(c)} did, and this is how I know.`,
   plea: 'I came here to start again. I did not burn your ship. Ask me anything you like.',
 };
-export const MINE = { lost: 'That was close.', caught: 'All right. All right, I am coming.', nobody: 'Nobody saw. Good.' };
+export const MINE = {
+  lost: 'That was close.',
+  caught: 'All right. All right, I am coming.',
+  nobody: 'Nobody saw. Good.',
+  soaked: 'Oh, lovely. Thank you for that.',
+};
 export const paperCry = (top) => `Morning Bell! Get your Bell! ${SAY.headline(top)}${/[?]$/.test(SAY.headline(top)) ? '' : '!'}`;
 
 // ---- How it is said. Temper decides how each person sounds when they are calm. ----
@@ -214,9 +240,23 @@ export function script() {
   const crimes = Object.keys(KINDS).filter((k) => !KINDS[k].good),
     seen = [];
   for (const kind of Object.keys(KINDS)) seen.push({ kind, who: 'player' });
-  for (const kind of ['theft', 'breakin', 'knock', 'smuggle', 'fled', 'shove', 'smash', 'redlight', 'kerb'])
+  for (const kind of [
+    'theft',
+    'breakin',
+    'knock',
+    'smuggle',
+    'fled',
+    'shove',
+    'smash',
+    'redlight',
+    'kerb',
+    'splash',
+    'trespass',
+    'shoplift',
+    'lie',
+  ])
     for (const coat of COATS) seen.push({ kind, coat });
-  for (const kind of ['knock', 'smuggle', 'fled']) for (const paint of PAINTS) seen.push({ kind, paint });
+  for (const kind of WHEEL) for (const paint of PAINTS) seen.push({ kind, paint });
   for (const p of CAST) {
     const id = p.id,
       o = OWN[id],
@@ -260,18 +300,6 @@ export function script() {
         put(id, SAY.unsure(x), 'doubt');
         put(id, SAY.smeared(x), 'sly');
       }
-    if (warden) {
-      CHASE[id].forEach((t) => put(id, t, 'shout'));
-      LOST[id].forEach((t) => put(id, t, 'angry'));
-      put(id, CAUGHT[id], 'cold');
-      continue;
-    }
-    for (const [k, t] of Object.entries(JOBS[WAY[id]]))
-      put(id, t, { board: 'warm', ride: 'plain', arrive: 'thanks', collect: 'plain', paid: 'thanks', letter: 'warm' }[k]);
-    put(id, o.gift, 'thanks');
-    put(id, o.drink, 'warm');
-    put(id, FIXED.report, 'warn');
-    for (const [k, [v, t]] of Object.entries(MEMORY)) put(id, t, v > 0 ? 'thanks' : k === 'late' ? 'sad' : 'angry');
     const kind = temperOf(id);
     REACT[kind].forEach((l, i) =>
       l.forEach((t) =>
@@ -282,6 +310,38 @@ export function script() {
         ),
       ),
     ); // walked into in the street
+    SOAKED[kind].forEach((t) => put(id, t, warden ? 'shout' : kind === 'cold' ? 'cold' : 'angry'));
+    put(id, SORRY[kind], kind === 'kind' ? 'warm' : kind === 'cold' ? 'cold' : 'plain');
+    SWIMMING[kind].forEach((t, i) => put(id, t, i ? 'shout' : kind === 'kind' ? 'glad' : kind === 'plain' ? 'shock' : 'cold'));
+    put(id, DRIPPING[kind], kind === 'kind' ? 'warn' : kind === 'plain' ? 'plain' : 'cold');
+    if (warden) {
+      put(id, WAITING, 'shout');
+      put(id, MOVE_ON, 'cold');
+    }
+    if (warden) {
+      CHASE[id].forEach((t) => put(id, t, 'shout'));
+      LOST[id].forEach((t) => put(id, t, 'angry'));
+      put(id, CAUGHT[id], 'cold');
+      continue;
+    }
+    for (const [k, t] of Object.entries(JOBS[WAY[id]]))
+      put(id, t, { board: 'warm', ride: 'plain', arrive: 'thanks', collect: 'plain', paid: 'thanks', letter: 'warm' }[k]);
+    for (const [k, by] of Object.entries(DOORSTEP))
+      put(
+        id,
+        by[kind],
+        {
+          late: kind === 'cold' ? 'cold' : 'plain',
+          asleep: kind === 'kind' ? 'warn' : 'cold',
+          away: kind === 'kind' ? 'plain' : 'cold',
+          enough: kind === 'kind' ? 'sad' : 'shout',
+          night: kind === 'cold' ? 'cold' : 'warm',
+        }[k],
+      ); /* at their own door in the night */
+    put(id, o.gift, 'thanks');
+    put(id, o.drink, 'warm');
+    put(id, FIXED.report, 'warn');
+    for (const [k, [v, t]] of Object.entries(MEMORY)) put(id, t, v > 0 ? 'thanks' : k === 'late' ? 'sad' : 'angry');
     for (const x of SUSPECTS)
       if (x !== id) {
         put(id, SAY.proof(x), 'shock');
@@ -345,6 +405,8 @@ export function script() {
   me(yours('refuse'), 'cold');
   me(yours('round'), 'glad');
   for (const c of ['gift', 'drink', 'bye']) me(yours(c), 'warm');
+  me(yours('sorry'), 'sad');
+  me(MINE.soaked, 'sad');
   for (const x of SUSPECTS) {
     for (const c of ['ledger', 'witness', 'salvage', 'tail']) me(found(c, x), 'warn');
     me(yours(`alibi:${x}`));
@@ -370,8 +432,49 @@ export function script() {
         put(
           id,
           t,
-          { brush: 'plain', bump: 'angry', shove: 'angry', fall: 'shock', again: 'angry', hit: 'afraid', saw: 'shock' }[k],
+          {
+            brush: 'plain',
+            bump: 'angry',
+            shove: 'angry',
+            fall: 'shock',
+            again: 'angry',
+            hit: 'afraid',
+            saw: 'shock',
+            soak: 'angry',
+            swim: 'shock',
+            rough: 'shout',
+          }[k],
         );
+  for (const id of ['s1', 's2', 's3', 's4'])
+    for (const [k, list] of Object.entries(HOUSE))
+      for (const t of list)
+        put(
+          id,
+          t,
+          {
+            in: 'warm',
+            out: 'shout',
+            wardens: 'angry',
+            night: 'angry',
+            no: 'cold',
+            tomorrow: 'plain',
+            late: 'warm',
+            call: 'warm',
+            gift: 'glad',
+            turned: 'sad',
+            leave: 'warm',
+            quiet: 'plain',
+            good: 'glad',
+            bad: 'sly',
+          }[k],
+        );
+  for (const id of ['s1', 's2', 's3', 's4'])
+    for (const { on, lines } of STREET)
+      for (const t of lines)
+        put(id, t, on === 'known' ? 'hush' : /!/.test(t) ? 'shock' : /[?]$/.test(t) ? 'ask' : on === 'liked' ? 'warm' : 'plain');
+  for (const id of ['s1', 's2', 's3', 's4'])
+    for (const [k, list] of Object.entries(DAY))
+      for (const t of list) put(id, t, { reply: 'ask', gone: 'shock', rain: 'sad' }[k] ?? 'hush');
   for (const [id, set] of Object.entries(JACKED))
     for (const [k, list] of Object.entries(set))
       for (const t of list) put(id, t, { hauled: 'shock', shout: 'shout', flee: 'afraid', report: 'cold', told: 'angry' }[k]);
@@ -390,7 +493,16 @@ export function script() {
             sold: 'thanks',
             short: 'sad',
             chair: 'plain',
+            closing: 'plain',
             cut: 'glad',
+            unpaid: 'warn',
+            thief: 'cold',
+            squared: 'thanks',
+            tip: 'thanks',
+            asked: 'glad',
+            news: 'hush',
+            loud: 'hush',
+            quiet: 'warm',
           }[k],
         ); // behind the counters
   return all;

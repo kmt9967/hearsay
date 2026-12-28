@@ -3,6 +3,9 @@
 import { Rng } from './rng.js';
 import { nearby, overlap, shove } from './solids.js';
 import { landAt, WILD, TOWN_W, TOWN_S } from './land.js';
+import { BAY, bayFloor, inBay } from './bay.js';
+import { homeAt, homeFloor, homeWalls, openHouse } from './homes.js';
+import { bayAt, deckAt, deckWalls, inside as inPark, level, LEVELS, PARAPET, TOP, WALLS } from './decks.js';
 
 export const BLOCK = 32,
   ROAD = 12,
@@ -28,7 +31,7 @@ export function districtOf(i, j) {
   if (j <= 3) return i <= 9 ? 'avenue' : 'strip';
   return i <= 9 ? 'yards' : 'beach';
 }
-/** What stands on each new block. Open ones (park, square, containers, beach) have no building, only what is set out on them. */
+/** What stands on each new block. Open ones (park, square, containers, beach, building site) have no building, only what is set out on them. */
 export const EAST = {
   '7,0': 'apartments',
   '8,0': 'townhouses',
@@ -56,18 +59,18 @@ export const EAST = {
   '12,3': 'workshop',
   '7,4': 'warehouse',
   '8,4': 'factory',
-  '9,4': 'warehouse',
+  '9,4': 'site',
   '10,4': 'beachhotel',
   '11,4': 'seafood',
   '12,4': 'condos',
   '7,5': 'containers',
-  '8,5': 'warehouse',
+  '8,5': 'derelict',
   '9,5': 'containers',
   '10,5': 'beach',
   '11,5': 'beach',
   '12,5': 'beach',
 };
-export const OPEN_EAST = new Set(['park', 'square', 'containers', 'beach']);
+export const OPEN_EAST = new Set(['park', 'square', 'containers', 'beach', 'site']);
 // block "i,j" -> place. Every place has a door on the pavement south or north of its block.
 export const PLACES = {
   council: { name: 'Council House', at: [3, 0], door: 's', kind: 'civic' },
@@ -216,6 +219,10 @@ function eastBuildings(slot) {
   for (let j = 0; j < NZ; j++)
     for (let i = OLD_NX; i < NX; i++) {
       const what = EAST[`${i},${j}`];
+      if (what === 'site') {
+        rng.next();
+        slot++;
+      } /* a warehouse stood here: the dice and numbers of the buildings after it stay as they were */
       if (OPEN_EAST.has(what)) continue;
       const r = blockRect(i, j),
         d = districtOf(i, j),
@@ -250,7 +257,7 @@ function eastBuildings(slot) {
       else if (what === 'offices') {
         add(X0, Z0, X0 + 12, Z1, rng.range(24, 32), 'office', 'w');
         add(X0 + 15, Z0, X1, Z1, rng.range(17, 23), 'office', 'e');
-      } else if (what === 'parking') add(X0, Z0, X1, Z1, 12.2, 'parking', 's');
+      } else if (what === 'parking') add(X0 - 1.3, Z0 - 1.3, X1 + 1.3, Z1 + 1.3, TOP + PARAPET, 'parking', 's');
       else if (what === 'diner') add(X0 + 2, Z0 + 2, X0 + 16, Z0 + 11, 4.8, 'diner', 's');
       else if (what === 'supermarket') add(X0, Z0, X1, Z0 + 15, 7.6, 'supermarket', 's');
       else if (what === 'motel') {
@@ -260,6 +267,7 @@ function eastBuildings(slot) {
       else if (what === 'petrol') add(X0 + 15, Z0 + 1, X1 - 1, Z0 + 9, 4.2, 'kiosk', 's');
       else if (what === 'workshop') add(X0, Z0, X1, Z0 + 13, 6.6, 'workshop', 's');
       else if (what === 'warehouse') add(X0, Z0 + 1, X1, Z1 - 7, rng.range(8.5, 10.5), 'warehouse', 's');
+      else if (what === 'derelict') add(X0, Z0 + 1, X1, Z1 - 7, rng.range(8.5, 10.5), 'warehouse', 's', { derelict: true });
       else if (what === 'factory') {
         add(X0, Z0, X1, Z1 - 9, 10, 'factory', 's');
       } else if (what === 'beachhotel') add(X0 + 1, Z0 + 1, X1 - 1, Z0 + 17, 22, 'beachhotel', 's');
@@ -272,16 +280,13 @@ function eastBuildings(slot) {
   return out;
 }
 export const BUILDINGS = makeBuildings();
-/** The parking garage stands on columns: you walk in among them (a car cannot: the rules give it the whole block). */
+/** The car park: a car or a person goes in, and what stands in the way depends on the floor you are on (decks.js). */
 for (const b of BUILDINGS)
   if (b.kind === 'parking') {
-    b.slabs = [];
-    const sx = (b.x1 - b.x0 - .6) / 3,
-      sz = (b.z1 - b.z0 - .6) / 3;
-    for (let a = 0; a < 4; a++)
-      for (let c = 0; c < 4; c++)
-        b.slabs.push({ x0: b.x0 + a * sx, x1: b.x0 + a * sx + .6, z0: b.z0 + c * sz, z1: b.z0 + c * sz + .6 });
-  }
+    b.decks = true;
+    b.slabs = WALLS.filter((w) => w.lo < 0);
+  } else if (b.kind === 'detached' && openHouse(b))
+    b.slabs = b.home.shell; /* and the houses with rooms on two floors (homes.js) */
 /** Cars on the dealer's lot, priced, and the cars standing in the car park. Fixed, like the cars at the kerb. */
 export const LOT_CARS = (() => {
   const d = blockRect(3, 4),
@@ -333,6 +338,20 @@ export const LOT_CARS = (() => {
       owner: 'stranger',
     }),
   );
+  [
+    [0, 0, 0, 'saloon', 'cream'],
+    [0, 1, 1, 'hatch', 'orange'],
+    [1, 0, 1, 'sedan', 'black'],
+    [1, 0, 2, 'wagon', 'plum'],
+    [1, 1, 3, 'scout', 'teal'],
+    [2, 0, 0, 'sedan', 'white'],
+    [2, 1, 2, 'pickup', 'orange'],
+    [3, 1, 0, 'roadster', 'plum'],
+    [3, 0, 3, 'hatch', 'white'],
+  ].forEach(([k, row, n, kind, paint], q) => {
+    const b = bayAt(row, n);
+    out.push({ id: `g${q}`, kind, x: b.x, z: b.z, a: b.a, paint, owner: 'stranger', ...(k ? { lv: LEVELS[k] } : {}) });
+  }); // and in the multi-storey, some on every floor
   return out;
 })();
 
@@ -348,6 +367,9 @@ export const VENUES = {
   outfit: { name: 'the Strip Outfitters', board: 'CLOTHES & BARBER', kind: 'strip', x: 454, z: 146, sign: '#8a5aa8' },
   catch: { name: 'the Oyster Shack', kind: 'seafood', x: 500, z: 207, sign: '#3a8ab0' },
   flat: { name: 'the flat on Linden Court', board: 'LINDEN COURT', kind: 'apartment', x: 366, z: 75, sign: '#d8a03a' },
+  chemist: { name: 'the Beach Road Chemist', board: 'CHEMIST', kind: 'strip', x: 515, z: 208, sign: '#3f9a6a' },
+  electric: { name: 'Brightwave Electrical', kind: 'office', x: 338, z: 102, sign: '#3a6ab0', deep: 11.6 },
+  kiosk: { name: 'the petrol station shop', board: 'PETROL & PROVISIONS', kind: 'kiosk', x: 513, z: 147, sign: '#b8312a' },
 };
 export const ROOM_IDS = [...ENTER, ...Object.keys(VENUES)];
 for (const [id, v] of Object.entries(VENUES)) {
@@ -371,6 +393,9 @@ export const HOURS = {
   outfit: [9, 20],
   catch: [11, 23],
   flat: [0, 48],
+  chemist: [8, 20],
+  electric: [9, 19],
+  kiosk: [6, 24],
 }; /* your room and the Warden Post never shut */
 export const SHUT = new Set();
 export const isOpen = (id, hour) => {
@@ -387,14 +412,18 @@ for (const b of BUILDINGS) {
     a = mid - DOOR_W / 2,
     e = mid + DOOR_W / 2,
     front = side === 's' ? [b.z1 - WALL, b.z1] : [b.z0, b.z0 + WALL],
-    back = side === 's' ? [b.z0, b.z0 + WALL] : [b.z1 - WALL, b.z1];
+    thick = Math.max(WALL, b.z1 - b.z0 - (VENUES[b.venue]?.deep ?? 1e3)),
+    back =
+      side === 's'
+        ? [b.z0, b.z0 + thick]
+        : [b.z1 - thick, b.z1]; /* `deep`: a shop at the front of a building that goes on behind it */
   b.hollow = {
     side,
     door: { x: mid, z: side === 's' ? b.z1 : b.z0, out: side === 's' ? 1 : -1 },
     x0: b.x0 + WALL,
     x1: b.x1 - WALL,
-    z0: b.z0 + WALL,
-    z1: b.z1 - WALL,
+    z0: side === 's' ? back[1] : b.z0 + WALL,
+    z1: side === 's' ? b.z1 - WALL : back[0],
     shut: { x0: a, x1: e, z0: front[0], z1: front[1] },
   };
   b.slabs = [
@@ -432,26 +461,31 @@ export const DOORS = Object.fromEntries(Object.keys(PLACES).map((id) => [id, doo
 // Buildings by grid cell, so a collision or sight test looks at one block instead of all.
 const cells = new Map();
 for (const b of BUILDINGS) {
-  const k = `${Math.floor((b.x0 - ROAD) / PITCH)},${Math.floor((b.z0 - ROAD) / PITCH)}`;
+  const k = Math.floor((b.x0 - ROAD) / PITCH) * 1024 + Math.floor((b.z0 - ROAD) / PITCH);
   (cells.get(k) ?? cells.set(k, []).get(k)).push(b);
 }
-const cellAt = (x, z) => cells.get(`${Math.floor((x - ROAD + 1) / PITCH)},${Math.floor((z - ROAD + 1) / PITCH)}`) ?? [];
+const NONE = [],
+  cellAt = (x, z) => cells.get(Math.floor((x - ROAD + 1) / PITCH) * 1024 + Math.floor((z - ROAD + 1) / PITCH)) ?? NONE;
 
 /** Height of the ground underfoot: the roadway lies a kerb lower than the pavement. */
 export function groundAt(x, z) {
   if (z < -2) return landAt(x, z); // the hills (land.js)
+  if (inBay(x, z)) return bayFloor(z); // the beach, and out to sea (bay.js)
   const road = (v) => {
     const f = ((v % PITCH) + PITCH) % PITCH;
     return Math.min(1, Math.max(0, Math.min(f - 2.3, 9.7 - f) / .25));
   };
+  if (inPark(x, z)) return deckAt(x, z, level.y); // the car park: the floor you are on
+  const h = homeAt(x, z);
+  if (h) return homeFloor(h, x, z, level.y);
   return .14 * (1 - Math.max(road(x), road(z)));
 }
 
 /** Push a circle out of walls and solid things and keep it on the island. `feet`: how high its feet are, so a jump clears
  *  what is lower. Returns true when it touched something. */
-export function collide(p, r, feet = 0, whole = false) {
+export function collide(p, r, feet = level.y, whole = false) {
   let thing = shove(p, r, feet),
-    hit = bounds(p, r);
+    hit = bounds(p, r, whole);
   hit = collideWalls(p, r, whole) || hit; // the island's edge gives way to a prop that stands right at it
   for (let k = 0; k < 4 && hit; k++) {
     const again = shove(p, r, feet);
@@ -463,38 +497,51 @@ export function collide(p, r, feet = 0, whole = false) {
 }
 function collideWalls(p, r, whole) {
   let hit = false;
-  for (const w of [...new Set([...cellAt(p.x - r, p.z - r), ...cellAt(p.x + r, p.z + r)])])
-    for (const b of whole || !w.slabs
-      ? [w]
-      : SHUT.has(w.place ?? w.venue) && !inside(w, p)
-        ? [...w.slabs, w.hollow.shut]
-        : w.slabs) {
-      // a car never gets in; a shut door keeps you out (never in)
-      const cx = Math.max(b.x0, Math.min(p.x, b.x1)),
-        cz = Math.max(b.z0, Math.min(p.z, b.z1));
-      const dx = p.x - cx,
-        dz = p.z - cz,
-        d = Math.hypot(dx, dz);
-      if (d >= r) continue;
-      hit = true;
-      if (d > 1e-6) {
-        p.x = cx + (dx / d) * r;
-        p.z = cz + (dz / d) * r;
-        continue;
+  const A = cellAt(p.x - r, p.z - r),
+    B = cellAt(p.x + r, p.z + r);
+  for (const w of A === B ? A : [...new Set([...A, ...B])])
+    if (w.decks && !whole) hit = deckWalls(p, r) || hit;
+    else if (w.home && !whole) hit = homeWalls(w.home, p, r) || hit;
+    else
+      for (const b of whole || !w.slabs
+        ? [w]
+        : SHUT.has(w.place ?? w.venue) && !inside(w, p)
+          ? [...w.slabs, w.hollow.shut]
+          : w.slabs) {
+        // a car never gets in; a shut door keeps you out (never in)
+        const cx = Math.max(b.x0, Math.min(p.x, b.x1)),
+          cz = Math.max(b.z0, Math.min(p.z, b.z1));
+        const dx = p.x - cx,
+          dz = p.z - cz,
+          d = Math.hypot(dx, dz);
+        if (d >= r) continue;
+        hit = true;
+        if (d > 1e-6) {
+          p.x = cx + (dx / d) * r;
+          p.z = cz + (dz / d) * r;
+          continue;
+        }
+        const out = [
+          [p.x - b.x0, -1, 0],
+          [b.x1 - p.x, 1, 0],
+          [p.z - b.z0, 0, -1],
+          [b.z1 - p.z, 0, 1],
+        ].sort((a, c) => a[0] - c[0])[0];
+        p.x += out[1] * (out[0] + r);
+        p.z += out[2] * (out[0] + r);
       }
-      const out = [
-        [p.x - b.x0, -1, 0],
-        [b.x1 - p.x, 1, 0],
-        [p.z - b.z0, 0, -1],
-        [b.z1 - p.z, 0, 1],
-      ].sort((a, c) => a[0] - c[0])[0];
-      p.x += out[1] * (out[0] + r);
-      p.z += out[2] * (out[0] + r);
-    }
   return hit;
 }
-/** Keeps a circle on the island. */
-function bounds(p, r) {
+/** Keeps a circle on the island, or within the buoys of the bay (`whole`: things, which stay ashore). */
+function bounds(p, r, whole) {
+  if (!whole && p.z > SHORE - 1 && p.x > BAY.x0 - 3) {
+    const x = Math.max(BAY.x0 + r, Math.min(BAY.x1 - r, p.x)),
+      z = Math.min(BAY.z1 - r, p.z),
+      hit = x !== p.x || z !== p.z;
+    p.x = x;
+    p.z = z;
+    return hit;
+  }
   const inTown = p.x >= r && p.x <= WIDTH - r && p.z >= r && p.z <= SHORE - r,
     inHills = p.x >= WILD.x0 + r && p.x <= WILD.x1 - r && p.z >= WILD.z0 + r && p.z <= r;
   if (inTown || inHills) return false; // the wall between them is a solid with gaps for the roads
@@ -515,7 +562,15 @@ export function sees(a, b) {
     const x = a.x + ((b.x - a.x) * i) / n,
       z = a.z + ((b.z - a.z) * i) / n;
     for (const w of cellAt(x, z))
-      if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1 && !(w.hollow && inside(w.hollow, a) && inside(w.hollow, b))) return false; // two people in the same room see each other
+      if (
+        x > w.x0 &&
+        x < w.x1 &&
+        z > w.z0 &&
+        z < w.z1 &&
+        !(w.hollow && inside(w.hollow, a) && inside(w.hollow, b)) &&
+        !(w.home && homeAt(a.x, a.z) === w.home && homeAt(b.x, b.z) === w.home)
+      )
+        return false; // two people in the same room see each other
   }
   return true;
 }
@@ -677,9 +732,10 @@ export function route(from, to) {
   while (
     !outOf &&
     out.length > 1 &&
-    Math.hypot(out[1].x - from.x, out[1].z - from.z) < Math.hypot(out[1].x - out[0].x, out[1].z - out[0].z)
+    Math.hypot(out[1].x - from.x, out[1].z - from.z) < Math.hypot(out[1].x - out[0].x, out[1].z - out[0].z) &&
+    !walled(from, out[1])
   )
-    out.shift();
+    out.shift(); /* past the first corner, where that way is clear */
   return out;
 }
 /** Does a straight walk from a to b run into a building? */

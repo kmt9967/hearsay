@@ -1,5 +1,8 @@
 // Everything in town that is written: shop boards, posters and street names, all painted on one picture.
 import * as THREE from 'three';
+import { HOURS, ROOM_IDS } from '../core/city.js';
+import { STOPS } from '../core/bus.js';
+import { PLATES } from '../core/doorsteps.js';
 
 const SHOPS = [
   'HOBB & DAUGHTER, IRONMONGERS',
@@ -72,20 +75,33 @@ const SIGNS = [
   ['TYRES · REPAIRS', '#2a2c30', '#f2c040'],
   ['COLD STORAGE CO.', '#e9e4d8', '#6a2a20'],
   ['SALTMARROW LOOKOUT', '#4a3a2c', '#f2e6c4'],
+  ['MAX. HEIGHT 2.4 m', '#f2c21a', '#1a1a1a'],
 ];
+const HALTS = [...new Set(STOPS.map((q) => q.name))];
 const W = 2048,
-  H = 1280;
+  H = 1600;
 /** Where each piece stands on the picture: [x, y, width, height]. */
 const shopAt = (k) => [(k % 2) * 512, (k >> 1) * 64, 512, 64],
   posterAt = (k) => [1030 + (k % 5) * 200, 4 + Math.floor(k / 5) * 270, 192, 262],
   plateAt = (k) => [(k % 8) * 256, 780 + (k >> 3) * 64, 250, 58];
 const signAt = (k) => [(k % 4) * 512, 980 + (k >> 2) * 64, 512, 64],
   digitAt = (d) => [1040 + d * 48, 560, 44, 60],
-  parkAt = () => [1540, 560, 60, 60];
+  parkAt = () => [1540, 560, 60, 60],
+  haltAt = (k) => [(k % 8) * 256, 1474 + (k >> 3) * 62, 252, 58],
+  nameAt = (k) => [1030 + (k % 7) * 144, 626 + Math.floor(k / 7) * 74, 140, 70],
+  hoursAt = (k) => [(k % 16) * 128, 1272 + (k >> 4) * 100, 124, 96];
+const clock = (h) => {
+  const q = Math.round(h) % 24;
+  return q === 0 ? 'midnight' : q === 12 ? 'noon' : `${q % 12} ${q < 12 ? 'am' : 'pm'}`;
+};
 export const LABEL = {
+  halt: (n) => haltAt(HALTS.indexOf(n)),
+  bus: () => haltAt(15),
   sign: (k) => signAt(k),
   digit: (d) => digitAt(d),
   park: parkAt,
+  name: (k) => nameAt(k),
+  hours: (id) => hoursAt(ROOM_IDS.indexOf(id)),
   shop: (k) => shopAt(k % SHOPS.length),
   poster: (k) => posterAt(k % POSTERS.length),
   row: (j) => plateAt(j),
@@ -95,9 +111,13 @@ export const LABEL = {
 function paint(x) {
   const serif = '"Bricolage Grotesque Variable", Georgia, serif',
     fit = (t, size, wide, face) => {
-      do x.font = `${face.replace('$', size)}`;
-      while (x.measureText(t).width > wide && --size > 8);
-    };
+      for (;;) {
+        x.font = face.replace('$', size);
+        const w = x.measureText(t).width;
+        if (w <= wide || size <= 9) return;
+        size = Math.max(9, Math.min(size - 1, Math.floor((size * wide) / w) + 1));
+      }
+    }; /* the largest size that fits, from 9 up: nearly there in one leap, then a step at a time */
   x.clearRect(0, 0, W, H);
   x.textAlign = 'center';
   x.textBaseline = 'middle';
@@ -162,6 +182,43 @@ function paint(x) {
     x.font = `800 50px ${serif}`;
     x.fillText('P', a + w / 2, b + h / 2 + 3);
   }
+  PLATES.forEach(({ names }, k) => {
+    const [a, b, w, h] = nameAt(k);
+    x.fillStyle = '#b8924a';
+    x.fillRect(a, b, w, h);
+    x.strokeStyle = '#5a4218';
+    x.lineWidth = 3;
+    x.strokeRect(a + 4, b + 4, w - 8, h - 8);
+    x.fillStyle = '#2a1e0c';
+    names.forEach((t, i) => {
+      fit(t, names.length > 1 ? 23 : 30, w - 22, `700 $px ${serif}`);
+      x.fillText(t, a + w / 2, b + h / 2 + 1 + (i - (names.length - 1) / 2) * 25);
+    });
+  }); // brass, by the front door of whoever lives there
+  ROOM_IDS.forEach((id, k) => {
+    const [a, b, w, h] = hoursAt(k),
+      [from, to] = HOURS[id] ?? [0, 48],
+      all = to - from >= 24;
+    x.fillStyle = '#1f3a34';
+    x.fillRect(a, b, w, h);
+    x.strokeStyle = '#e8dfc4';
+    x.lineWidth = 2;
+    x.strokeRect(a + 5, b + 5, w - 10, h - 10);
+    x.fillStyle = '#f2ead2';
+    fit('OPEN', 30, w - 24, `800 $px ${serif}`);
+    x.fillText('OPEN', a + w / 2, b + 27);
+    fit(all ? 'day and night' : clock(from), 23, w - 20, `700 $px ${serif}`);
+    x.fillText(all ? 'day' : clock(from), a + w / 2, b + 53);
+    x.fillText(all ? 'and night' : `to ${clock(to)}`, a + w / 2, b + 77);
+  }); // on the wall by each door, from the same hours the door keeps
+  [...HALTS, 'BUS'].forEach((t, k) => {
+    const [a, b, w, h] = t === 'BUS' ? haltAt(15) : haltAt(k);
+    x.fillStyle = t === 'BUS' ? '#24605e' : '#efe8d2';
+    x.fillRect(a, b, w, h);
+    x.fillStyle = t === 'BUS' ? '#f7efd8' : '#1f4f4d';
+    fit(t === 'BUS' ? t : t.replace(/^the /, '').toUpperCase(), t === 'BUS' ? 46 : 32, w - 22, `800 $px ${serif}`);
+    x.fillText(t === 'BUS' ? t : t.replace(/^the /, '').toUpperCase(), a + w / 2, b + h / 2 + 2);
+  });
   [...ROWS, ...COLUMNS].forEach((t, k) => {
     const [a, b, w, h] = plateAt(k);
     x.fillStyle = '#e9e4d4';
@@ -175,6 +232,8 @@ function paint(x) {
   });
 }
 
+/** How brightly each of SIGNS is lit at night: the ones with neon or lamps behind them, and nothing on a courthouse or a height limit. */
+const LITUP = [0, 0, 1.5, 1.3, 1.5, 2.6, .5, 1.5, 2.6, .9, 1.7, 1.9, 1.1, 0, 0, 0];
 export function labelMaterial(grounded) {
   const c = document.createElement('canvas');
   c.width = W;
@@ -200,6 +259,16 @@ export function labelMaterial(grounded) {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     }),
+    (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+      { vec2 at = vec2(vMapUv.x * ${W}., (1. - vMapUv.y) * ${H}.); float lit = 0.;
+        if (at.y > 980. && at.y < 1236.) { float up[16] = float[16](${LITUP.map((v) => v.toFixed(2)).join(', ')}); lit = up[int(at.x / 512.) + 4 * int((at.y - 980.) / 64.)]; float ink = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); lit *= .22 + .78 * smoothstep(.45, .85, ink); }
+        else if (at.x < 1024. && at.y < 780.) lit = .55;      // a lamp over the board
+        totalEmissiveRadiance += diffuseColor.rgb * lit * uNight; }`,
+      );
+    },
   );
 }
 /** One mesh for all the writing in a block. Each entry: four corners from the lower left round to the upper left, and its place on the picture. */

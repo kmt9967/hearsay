@@ -1,6 +1,7 @@
 // Effects, weather, town and music are made here, live, from oscillators and noise. Nothing is borrowed.
 import { kindOf } from '../core/fleet.js';
-import { PEDAL, TWO } from '../core/ride.js';
+import { PEDAL } from '../core/ride.js';
+import { engineOf } from '../render/gearbox.js';
 // People's voices are recordings of this game's own lines; see voices.js and tools/voices.
 import { Town } from './town.js';
 import { Voices } from './voices.js';
@@ -70,11 +71,19 @@ export class Sound {
     this.engine.type = 'sawtooth';
     this.engineGain = c.createGain();
     this.engineGain.gain.value = 0;
-    const f = c.createBiquadFilter();
+    this.lump = c.createOscillator();
+    this.lump.type = 'square';
+    this.lumpGain = c.createGain();
+    this.lumpGain.gain.value = 0; // the uneven beat under it: a V8's burble, a V-twin's thump
+    const f = (this.engineTone = c.createBiquadFilter());
     f.type = 'lowpass';
     f.frequency.value = 340;
-    this.engine.connect(f).connect(this.engineGain).connect(this.fx);
+    f.Q.value = 1.4;
+    this.engine.connect(f);
+    this.lump.connect(this.lumpGain).connect(f);
+    f.connect(this.engineGain).connect(this.fx);
     this.engine.start();
+    this.lump.start();
     this.volume();
   }
   /** The sound of a narrow street: a few early knocks off the walls and a short tail. */
@@ -171,6 +180,10 @@ export class Sound {
     const T = (...a) => this.tone(...a),
       B = (o) => this.burst(o);
     switch (name) {
+      case 'tick':
+        B({ freq: near > .5 ? 2900 : 2300, len: 0.018, gain: 0.05, type: 'bandpass', q: 3 });
+        T(near > .5 ? 1300 : 1050, { len: 0.03, gain: 0.012, type: 'square' });
+        break; /* the indicator relay: tick on, tock off */
       case 'click':
         T(520, { len: 0.06, gain: 0.05, type: 'triangle' });
         break;
@@ -262,6 +275,31 @@ export class Sound {
         B({ freq: 170, len: 0.2, gain: 0.5, type: 'lowpass' });
         B({ freq: 2100, len: 0.03, gain: 0.08, type: 'bandpass', q: 4 });
         break;
+      case 'nozzle':
+        B({ freq: 2200, len: 0.04, gain: 0.12, type: 'bandpass', q: 5 });
+        B({ at: 0.09, freq: 700, len: 0.07, gain: 0.12, type: 'bandpass', q: 3 });
+        break; // off its hook
+      case 'clunk':
+        B({ freq: 520, len: 0.07, gain: 0.3, type: 'bandpass', q: 3 });
+        B({ at: 0.03, freq: 1900, len: 0.03, gain: 0.07, type: 'bandpass', q: 5 });
+        break; // the trigger snaps off, full
+      case 'pour':
+        B({ freq: 620, len: 0.62, gain: 0.05 * near, type: 'bandpass', q: 1.4, swell: 0.06 });
+        T(92, { len: 0.6, gain: 0.022 * near, type: 'sawtooth' });
+        break; // petrol running, and the pump's motor
+      case 'cough':
+        for (const [at, g] of [
+          [0, .3],
+          [.24, .22],
+          [.55, .15],
+          [.95, .08],
+        ])
+          B({ at, freq: 130, len: 0.13, gain: g, type: 'lowpass' });
+        break; // the engine catching, and dying
+      case 'low':
+        T(880, { len: 0.12, gain: 0.03, type: 'triangle' });
+        T(880, { at: 0.2, len: 0.12, gain: 0.03, type: 'triangle' });
+        break;
       case 'land':
         B({ freq: 300, len: 0.09, gain: 0.3, type: 'lowpass' });
         break;
@@ -269,8 +307,24 @@ export class Sound {
         B({ freq: 160, len: 0.22, gain: 0.55, type: 'lowpass' });
         T(70, { len: 0.18, gain: 0.2, to: 45 });
         break;
+      case 'plunge':
+        B({ freq: 420, len: .5, gain: .5 * near, type: 'lowpass' });
+        B({ at: .05, freq: 1500, len: .7, gain: .2 * near, type: 'bandpass', q: .6 });
+        B({ at: .3, freq: 3000, len: .6, gain: .06 * near, type: 'highpass', swell: .1 });
+        break; // somebody going into the sea
+      case 'soaked':
+        B({ freq: 700, len: .34, gain: .34 * Math.min(1, near), type: 'lowpass' });
+        B({ at: .04, freq: 2600, len: .5, gain: .13 * Math.min(1, near), type: 'bandpass', q: .7 });
+        break; // a sheet of water landing
       case 'jump':
         B({ freq: 900, len: 0.06, gain: 0.08, type: 'bandpass' });
+        break;
+      case 'busdoor':
+        B({ freq: 3200, len: 0.55, gain: 0.07 * near, type: 'bandpass', q: .8, swell: 0.05 });
+        B({ at: 0.62, freq: 240, len: 0.12, gain: 0.22 * near, type: 'lowpass' });
+        break; // air, and the leaves folding home
+      case 'busbell':
+        for (const at of [0, 0.2]) T(1480, { at, len: 0.5, gain: 0.05, attack: 0.002 });
         break;
       case 'door':
         B({ freq: 220, len: 0.14, gain: 0.35, type: 'lowpass' });
@@ -282,6 +336,10 @@ export class Sound {
         ])
           T(f, { at, len: 0.9, gain: 0.035, attack: 0.003 });
         break; /* the bell over a shop door */
+      case 'curtain':
+        B({ freq: 3400, len: 0.3, gain: 0.05 * near, type: 'bandpass', q: 1.2, swell: 0.09 });
+        B({ freq: 5200, len: 0.2, gain: 0.02 * near, type: 'bandpass', q: 7, at: .03, swell: 0.04 });
+        break; /* rings along a rail, and the cloth after them */
       case 'snip':
         for (let k = 0; k < 4; k++) B({ freq: 4200, len: 0.03, gain: 0.07, type: 'bandpass', q: 6, at: k * 0.16 });
         break;
@@ -316,32 +374,44 @@ export class Sound {
     const car = p.car && playing ? game.car(p.car) : null,
       v = car ? Math.abs(car.v) : 0,
       shore = Math.max(0, Math.min(1, (p.z - 120) / 150));
-    // a car's engine; a motorcycle's is higher and changes gear more often; the moped buzzes; a bicycle has none, only its tyres
+    // each kind's own engine (render/gearbox.js): the beat follows the revs, the gear changes come through, a wreck is silent; a bicycle has none, only its tyres
     const k = car ? kindOf(car) : null,
       pedal = PEDAL.has(k),
-      two = TWO.has(k),
-      [base, per, gear] = k === 'scooter' ? [95, 9, 5] : two ? [58, 7.6, 8] : [42, 5.2, 7];
-    set(this.engineGain.gain, car && !pedal ? (two ? 0.06 : 0.05) + v * 0.0022 : 0);
-    set(this.engine.frequency, base + v * per + (v % gear) * (two ? 4 : 2.4), 0.06);
-    set(this.tyres.g.gain, v * (pedal ? 0.0012 : 0.0022));
-    const out = p.room ? .22 : 1,
-      busy = ['cafe', 'bar', 'diner', 'catch'].includes(p.room) ? 1 : p.room ? .35 : 0; // indoors the sea, wind and rain come through the walls, faint
+      box = this.gearbox,
+      e = car && !pedal && box?.id === car.id ? engineOf(car) : null;
+    if (e) {
+      const beat = ((box.rpm / 60) * e.cyl) / 2,
+        r = Math.min(1, box.rpm / e.red);
+      set(this.engine.frequency, Math.max(18, beat), 0.04);
+      set(this.lump.frequency, Math.max(9, beat / 2), 0.04);
+      set(this.lumpGain.gain, e.lump * .55, .2);
+      set(this.engineTone.frequency, e.tone * (.75 + .5 * box.load + .6 * r), 0.08);
+      set(this.engineGain.gain, box.rpm > 50 ? (.04 + .035 * box.load + .05 * r) * (e.loud ?? 1) * (e.soft ?? 1) : 0, 0.08);
+    } else set(this.engineGain.gain, 0);
+    set(
+      this.tyres.g.gain,
+      v * (pedal ? 0.0012 : 0.0022) * (1 + .9 * Math.min(1, game.weather().wet ?? 0)),
+    ); /* tyres hiss on a wet road */
+    const indoors = p.room || p.home,
+      out = indoors ? .22 : 1,
+      busy = ['cafe', 'bar', 'diner', 'catch'].includes(p.room) ? 1 : indoors ? .35 : 0; // indoors the sea, wind and rain come through the walls, faint
     set(this.murmur.g.gain, busy * (.016 + .006 * Math.sin(now * .7)), .5);
     set(this.sea.g.gain, out * (0.05 + 0.17 * shore) * (0.75 + 0.25 * Math.sin(now * 0.55)), 0.4);
     set(this.wind.g.gain, out * (0.012 + 0.03 * (this.town.gust ?? 0.2)), 1.1);
     set(this.wind.f.frequency, 420 + 420 * (this.town.gust ?? 0.2), 1.1);
     const wet = game.weather().rain;
     set(this.rain.g.gain, out * wet * 0.045, 0.6);
-    set(this.patter.g.gain, (p.room ? .6 : 1) * wet * 0.05, 0.6);
+    set(this.patter.g.gain, (indoors ? .6 : 1) * wet * 0.05, 0.6);
     this.town.update(game, dt, playing, this.voices.ear, people);
     const chased = playing && game.exposure().chased;
     this.mood += ((chased ? 1 : 0) - this.mood) * Math.min(1, dt * 2);
     const beat = 0.62 - 0.26 * this.mood;
     if (this.next < now) this.next = now + 0.05;
     while (this.next < now + 0.2) {
-      this.band(this.next - now, this.beat++, chased);
+      if (!(this.town.on && this.town.on.room === p.room) || chased) this.band(this.next - now, this.beat, chased);
+      this.beat++;
       this.next += beat;
-    }
+    } /* the town's own music gives way to a tune in the room */
   }
   /** One beat of a small harbour waltz: bass on one, squeeze-box chords on two and three, a sparse tune. */
   band(at, n, chased) {

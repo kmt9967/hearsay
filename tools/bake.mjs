@@ -98,7 +98,10 @@ for (let r = 0; r < 4; r++) {
           break;
         }
 }
-// The picture must not be premultiplied or it would lose colour where alpha is low, so it is stored plainly as PNG.
+// The picture must not be premultiplied or it would lose colour where alpha is low: a plain PNG for the tests, and a lossless WebP that keeps hidden colour for the game.
+await sharp(out, { raw: { width: W, height: H, channels: 4 } })
+  .webp({ lossless: true, exact: true, effort: 6 })
+  .toFile('public/assets/light.webp');
 writeFileSync(
   'public/assets/light.png',
   await sharp(out, { raw: { width: W, height: H, channels: 4 } })

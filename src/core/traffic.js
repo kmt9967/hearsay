@@ -2,8 +2,14 @@
 // stop signs (taking turns at an all-way stop), signal before they turn, wait for people on the crossings, pull in to the kerb
 // now and then, go round a car that is standing in the road, and make way for an ambulance or a patrol car on a call.
 // Everything here is decided by traffic's own dice (roads.js), never the story's: the town's people and secrets play out the same.
-import { PITCH, NX, NZ } from './city.js';
+import { groundAt, PITCH, NX, NZ } from './city.js';
 import { HANDLING, kindOf } from './fleet.js';
+import { destination, errand } from './motorists.js';
+import { handOver, reserved } from './keep.js';
+import { fillUp, theirs } from './commute.js';
+import { forecourt, petrolOn, toPark, turnIn } from './forecourt.js';
+import { BUS_LANE, atBay, atStop, left, nearEnough, onward, passes } from './bus.js';
+import { TWO } from './ride.js';
 import { DIR, LEFT, RIGHT, LANE, KERB_LANE, STOP_LINE, CROSS, arms, centre, rule, light, dice } from './roads.js';
 
 export const COUNT = [
@@ -41,17 +47,33 @@ export function limit(c) {
 
 const size = (o) => HANDLING[kindOf(o)] ?? HANDLING.saloon;
 
+/** Wanted a place at the kerb and somebody is in it: after a while they drive on. */
+function missed(c, dt) {
+  c.held = c.v < .05 && c.u > c.park.at - 12 ? (c.held ?? 0) + dt : 0;
+  return c.held > 6;
+}
+/** On the pavement by a crossing and not about to use it: standing there, or walking on along the same side. You are always given way to. */
+function keeps(p, cx, cz, ux, uz) {
+  if (p.vx !== undefined || groundAt(p.x, p.z) < .07) return false;
+  const side = (q) => (q.x - cx) * uz - (q.z - cz) * ux,
+    q = p.path?.[0];
+  return !q || (side(q) * side(p) > 0 && Math.abs(side(q)) > 3.7);
+}
 export function moveTraffic(game, dt) {
   const s = game.state,
     you = s.player;
   const people = Object.values(s.npcs).filter((n) => !n.inside && !n.riding);
-  if (!you.car && !you.hidden) people.push(you);
+  if (!you.car && !you.hidden && !(you.lv > 1.5)) people.push(you);
   for (const w of s.walkers ?? []) if (!w.inside) people.push(w);
-  const bodies = [...s.traffic, ...s.cars];
+  for (const m of s.motorists ?? [])
+    if (m.phase === 'go' || m.phase === 'back') people.push(m); /* a driver walking round their car */
+  const bodies = [...s.traffic, ...s.cars.filter((c) => !(c.lv > 1.5))],
+    ours = new Set(s.traffic);
   for (const c of s.traffic) {
     if (c.wreck) continue; /* thrown by a crash: the game's own physics has it (game.wrecks) */
     c.lat ??= LANE;
     c.n ??= 0;
+    if (c.fill && forecourt(game, c, dt, bodies, people)) continue; /* off the road, buying petrol */
     const [dx, dz] = DIR[c.d],
       rx = -dz,
       rz = dx,
@@ -60,7 +82,7 @@ export function moveTraffic(game, dt) {
       me = size(c),
       node = centre(ni, nj),
       toNode = PITCH - c.u;
-    if (c.next == null) c.next = turnAt(c, ni, nj, s.seed);
+    if (c.next == null) c.next = c.route?.[0] ?? toPark(game, c, ni, nj) ?? turnAt(c, ni, nj, s.seed);
     if (c.call > 0 && (c.call > dt || c.u < 14 || c.v < .3))
       c.call -=
         dt; /* ...or once it is standing: a siren left on at a junction would hold everyone giving way to it */ /* the siren goes off just after a junction, never in the last few metres before one */
@@ -74,6 +96,8 @@ export function moveTraffic(game, dt) {
       held = false,
       why = null,
       lane = urgent ? .3 : LANE;
+    const kerb = c.bus ? BUS_LANE : KERB_LANE;
+    if (c.fill) vt = Math.min(vt, 4.2); /* about to turn in for petrol */
     if (c.next !== c.d) vt = Math.min(vt, 4 + Math.max(0, toNode - 3 - me.length / 2) * .5); // slow for the corner
 
     // The junction ahead: lights, a stop sign, and people on its crossings.
@@ -131,11 +155,12 @@ export function moveTraffic(game, dt) {
       }
       const crossing = (cx, cz, ux, uz) =>
         people.some((p) => {
-          const x = p.x - cx,
+          if (p.wait > 0 && groundAt(p.x, p.z) > .07) return false;
+          /* waiting at the kerb to let us go */ const x = p.x - cx,
             z = p.z - cz,
             along = x * ux + z * uz,
             across = Math.abs(x * uz - z * ux);
-          return along > CROSS[0] - .6 && along < CROSS[1] + .6 && across < 4.2;
+          return along > CROSS[0] - .6 && along < CROSS[1] + .6 && across < 4.2 && !keeps(p, cx, cz, ux, uz);
         });
       const [ox, oz] = DIR[c.next]; // the crossing it drives over first, and the one on the way out
       if (line < 14 && (crossing(node.x, node.z, -dx, -dz) || crossing(node.x, node.z, ox, oz))) {
@@ -150,19 +175,19 @@ export function moveTraffic(game, dt) {
       gap = 1e9,
       nudge = 0;
     for (const o of bodies) {
-      if (o === c) continue;
+      if (o === c || Math.abs(o.x - c.x) > 33 || Math.abs(o.z - c.z) > 33) continue;
       const { f, l } = ahead(o);
       if (f <= -me.length || f > 32) continue;
       const w = size(o),
         room = (me.width + w.width) / 2 + .05;
       if (Math.abs(l) >= room) continue;
-      if (Math.abs(o.v) < .2 && !s.traffic.includes(o) && l > room - .6 && f < 18) {
+      if (Math.abs(o.v) < .2 && !ours.has(o) && l > room - .6 && f < 18) {
         nudge = Math.max(nudge, room - l + .05);
         continue;
       } // a wide car at the kerb: edge towards the middle to get by
       if (f <= 0) continue;
       if (
-        s.traffic.includes(o) &&
+        ours.has(o) &&
         o.d !== c.d &&
         Math.abs(o.v) < .3 &&
         (c.wait > 1 || c.force > 0 || c.go > 0) &&
@@ -171,7 +196,7 @@ export function moveTraffic(game, dt) {
         c.go = 2.5;
         continue;
       } // two cars face to face in a junction: one of them goes first, and keeps going
-      if (c.force > 0 && s.traffic.includes(o) && f - (me.length + w.length) / 2 > 1) continue; // a long wait: edge past a car that will not budge
+      if (c.force > 0 && ours.has(o) && f - (me.length + w.length) / 2 > 1) continue; // a long wait: edge past a car that will not budge
       const g = f - (me.length + w.length) / 2;
       if (g < gap) {
         gap = g;
@@ -183,9 +208,13 @@ export function moveTraffic(game, dt) {
       if (gap < .4) c.v = Math.min(c.v, 0);
     }
     for (const p of people) {
+      if (Math.abs(p.x - c.x) > 10 || Math.abs(p.z - c.z) > 10) continue;
       const { f, l } = ahead(p);
-      if (f > .5 && f < 10 && Math.abs(l) < me.width / 2 + .7) {
-        vt = Math.min(vt, Math.max(0, (f - me.length / 2 - 1.6) * .9));
+      if (f > .5 && f < 10 && Math.abs(l) < me.width / 2 + (f < me.length / 2 ? .3 : .7)) {
+        /* somebody beside the car, on the pavement, is not in front of it */ vt = Math.min(
+          vt,
+          Math.max(0, (f - me.length / 2 - 1.6) * .9),
+        );
         held = true;
         why ??= 'people';
       }
@@ -203,39 +232,71 @@ export function moveTraffic(game, dt) {
           (e.d === c.d ? ahead(e).f < 0 : e.d === (c.d + 2) % 4 && ahead(e).f > 0),
       )
     ) {
-      lane = KERB_LANE;
+      lane = kerb;
       vt = Math.min(vt, 1.5);
       why ??= 'siren';
     }
 
     // Pulling in to the kerb for a while, and out again.
+    if (c.park && c.park.left == null && (c.bus ? passes(game, c) : !c.bring && !c.commute && missed(c, dt))) {
+      c.park = null;
+      c.held = 0;
+    }
     if (c.park) {
       const k = c.park;
       if (k.left == null) {
-        lane = c.u > k.at - 12 ? KERB_LANE : lane;
+        lane = c.u > k.at - 12 ? kerb : lane;
         if (c.u > k.at - 12) {
           vt = Math.min(vt, stopAt(k.at - c.u + .3));
           c.sig = -1;
         }
-        if (c.u > k.at - .6 && c.v < .3) k.left = k.stay;
-      } else {
-        lane = KERB_LANE;
+        if ((c.u > k.at - .6 && c.v < .3) || (c.bus && ((c.u > k.at - .7 && c.v < 1.2) || nearEnough(c, dt)))) {
+          k.left = k.stay;
+          if (c.bus) k.left = 1;
+          else if (c.bring) handOver(game, c);
+          else if (c.commute) c.commute.there = true;
+          else if (
+            !c.broke &&
+            !SIREN.has(kindOf(c)) &&
+            !TWO.has(kindOf(c)) &&
+            (k.errand || dice(c.n, +c.id.slice(1), 13) < .3)
+          ) {
+            k.stay = Math.max(k.stay, 18);
+            errand(game, c, s.traffic.indexOf(c));
+          }
+        }
+      } /* most drivers who pull in get out for something */
+      else {
+        lane = kerb;
         vt = 0;
+        if (c.commute?.there) k.left = 9;
+        if (c.bus && !(k.left < 0)) k.left = atStop(game, c, dt);
         k.left -= dt;
         c.sig = c.broke ? 2 : -1;
+        if (k.out) k.left = Math.max(k.left, 1);
         if (k.left < 0) {
           c.broke = false;
           const clear = !bodies.some(
             (o) => o !== c && o.v > .5 && ahead(o).f < 0 && ahead(o).f > -18 && Math.abs(ahead(o).l) < 2.5,
           );
           c.sig = 1;
-          if (clear) c.park = null;
+          if (clear) {
+            c.park = null;
+            if (c.bus) left(c);
+          }
         }
       }
     }
 
     // Round a car standing in the road (not one waiting its turn), when nothing is coming the other way.
-    const standing = lead && Math.abs(lead.v) < .2 && gap < 7 && !lead.queued && toNode - me.length / 2 > 18;
+    const standing =
+      lead &&
+      Math.abs(lead.v) < .2 &&
+      gap < 7 &&
+      !lead.queued &&
+      toNode - me.length / 2 > 18 &&
+      (!here ||
+        line > gap + size(lead).length + me.length + 7); /* with room to be back on its own side before a light or a stop sign */
     const oncoming = s.traffic.some(
       (o) => o !== c && o.d === (c.d + 2) % 4 && ahead(o).f > 0 && ahead(o).f < 32 && Math.abs(ahead(o).l + LANE * 2) < 2.4,
     );
@@ -244,8 +305,27 @@ export function moveTraffic(game, dt) {
     if (c.round > 0) {
       c.round -= dt;
       lane = -LANE;
-      if (lead && Math.abs(lead.v) < .2) vt = Math.max(vt, 4);
+      if (lead && Math.abs(lead.v) < .2 && !held) vt = Math.max(vt, 4); /* not over a red light, nor over somebody on foot */
+      const own = LANE - (c.lat ?? LANE);
+      if (
+        c.lat < 0 &&
+        !bodies.some((o) => {
+          if (o === c) return false;
+          const { f, l } = ahead(o),
+            far = (me.length + size(o).length) / 2;
+          return f > -far - 1.5 && f < far + 5 && Math.abs(l - own) < (me.width + size(o).width) / 2;
+        })
+      )
+        c.round = 0; /* past it: back to its own side */
     }
+
+    if (c.lat < -.2 && !urgent)
+      for (const o of bodies) {
+        if (o === c || !ours.has(o) || o.d !== c.d || !(o.v > .8)) continue;
+        const { f, l } = ahead(o);
+        if (f > -1 && f < (me.length + size(o).length) / 2 + 6 && Math.abs(l - (LANE - c.lat)) < 1.6)
+          vt = Math.min(vt, Math.max(0, o.v - 2));
+      } /* what it was going round has driven off: back in behind it, not side by side to the lights */
 
     if (c.shaken > 0) {
       c.shaken -= dt;
@@ -262,6 +342,15 @@ export function moveTraffic(game, dt) {
     if (c.go > 0) c.go -= dt;
     c.queued = held || (lead && lead.queued && gap < 9) || false;
     c.why = why;
+    c.kept = c.v > 2 ? 0 : (c.kept ?? 0) + (why === 'people' && c.v < .5 ? dt : 0);
+    c.asks =
+      c.kept <= 5
+        ? 0
+        : here !== 'light'
+          ? 1
+          : light(ni, nj, c.d, s.t) !== 'red' || light(ni, nj, c.d, s.t + 8) !== 'red'
+            ? 2
+            : 0; /* how long people on foot have kept it standing: after a while they let it go (walkers.js); at a light, on its next green and for as long before as it takes to be across */
 
     const acc = Math.min(3.2, me.power * .45),
       dv = vt - c.v;
@@ -285,11 +374,21 @@ export function moveTraffic(game, dt) {
       c.halt = 0;
       c.arrive = null;
       c.cleared = false;
-      if (!c.park && !urgent && dice(c.n, +c.id.slice(1), s.seed * .01 + 3) < .09) {
-        const at = 16 + dice(c.n, +c.id.slice(1), 5) * 12;
-        if (kerbFree(s, c, at)) c.park = { at, stay: 12 + dice(c.n, +c.id.slice(1), 6) * 25 };
-      }
+      const own = c.bring || c.commute || c.bus;
+      if (c.bus) onward(c);
+      else if (c.bring || c.commute) {
+        c.route.shift();
+        if (!c.route.length && c.commute?.petrol) fillUp(game, c);
+        if (!c.route.length && !c.fill) c.park = { at: (c.bring ?? c.commute).spot, stay: 40 };
+      } else if (!c.park) turnIn(game, c);
+      if (!own && !c.park && !c.fill && !urgent && dice(c.n, +c.id.slice(1), s.seed * .01 + 3) < .09) {
+        const want = !SIREN.has(kindOf(c)) && !TWO.has(kindOf(c)) && dice(c.n, +c.id.slice(1), 14) < .75,
+          spot = want ? errandSpot(s, c) : null,
+          at = spot ?? 16 + dice(c.n, +c.id.slice(1), 5) * 12;
+        if (kerbFree(s, c, at)) c.park = { at, stay: 12 + dice(c.n, +c.id.slice(1), 6) * 25, errand: spot != null };
+      } /* most pull in near somewhere to go: a shop, a front door, a post box */
       if (
+        !own &&
         c.park &&
         !c.park.left &&
         !SIREN.has(kindOf(c)) &&
@@ -303,19 +402,21 @@ export function moveTraffic(game, dt) {
         c.call = 30 + dice(c.n, +c.id.slice(1), 8) * 25;
     }
     const drift = lane - c.lat,
+      move = drift * Math.min(1, dt * 1.4),
       beside =
         Math.abs(drift) > .03 &&
         bodies.some((o) => {
-          if (o === c || !s.traffic.includes(o)) return false;
-          const { f, l } = ahead(o),
-            w = size(o);
+          if (o === c || !ours.has(o)) return false;
+          const { f, l: seen } = ahead(o),
+            w = size(o),
+            l = o.d === c.d && o.i === c.i && o.j === c.j && o.lat != null ? o.lat - c.lat : seen;
           return (
             Math.sign(l) === Math.sign(drift) &&
             Math.abs(f) < (me.length + w.length) / 2 &&
-            Math.abs(l) < (me.width + w.width) / 2 + .15
+            Math.abs(l) - Math.abs(move) < (me.width + w.width) / 2 + .15
           );
         }); /* somebody right alongside on that side: hold your line till they are past */
-    if (!beside) c.lat += drift * Math.min(1, dt * 1.4);
+    if (!beside) c.lat += move;
     const [ex, ez] = DIR[c.d],
       x = c.i * PITCH + 6 + ex * c.u - ez * c.lat,
       z = c.j * PITCH + 6 + ez * c.u + ex * c.lat;
@@ -336,6 +437,17 @@ function turnAt(c, i, j, seed) {
     ways = [c.d, RIGHT(c.d), LEFT(c.d)].filter((d) => a[d]);
   if (!ways.length) return (c.d + 2) % 4;
   const r = dice(c.n + 1, +c.id.slice(1), seed * .37);
+  const petrol =
+    ways.find((d) => petrolOn(i, j, d)) ??
+    (dice(c.n + 1, +c.id.slice(1), 34) < .45
+      ? ways.find((d) => {
+          const x = i + DIR[d][0],
+            z = j + DIR[d][1];
+          return d !== 0 && arms(x, z)[2] && petrolOn(x, z, 2);
+        })
+      : undefined);
+  if (petrol !== undefined && dice(c.n + 1, +c.id.slice(1), 33) < .8)
+    return petrol; /* more of them go by way of the petrol station */
   if (ways[0] === c.d && (r < .5 || ways.length === 1)) return c.d;
   const turns = ways.filter((d) => d !== c.d);
   return turns[Math.floor(r * 997) % turns.length] ?? ways[0];
@@ -360,11 +472,30 @@ function myTurn(c, s, i, j, node) {
 }
 
 /** Room at the kerb `at` metres along this car's road: no car parked there already. */
+/** Where along this road to pull in for an errand: a free stretch of kerb with somewhere to walk to (motorists.js), or null. */
+function errandSpot(s, c) {
+  const [dx, dz] = DIR[c.d],
+    H = size(c),
+    k = +c.id.slice(1),
+    first = Math.floor(dice(c.n, k, 15) * 7);
+  for (let q = 0; q < 7; q++) {
+    const at = 12 + ((first + q) % 7) * 3.2,
+      x = c.i * PITCH + 6 + dx * at - dz * KERB_LANE,
+      z = c.j * PITCH + 6 + dz * at + dx * KERB_LANE;
+    if (kerbFree(s, c, at) && destination({ x, z, a: Math.atan2(dx, dz) }, H, .5)) return at;
+  }
+  return null;
+}
 function kerbFree(s, c, at) {
   const [dx, dz] = DIR[c.d],
     x = c.i * PITCH + 6 + dx * at - dz * 3.5,
     z = c.j * PITCH + 6 + dz * at + dx * 3.5;
-  return ![...s.cars, ...s.traffic].some((o) => o !== c && Math.hypot(o.x - x, o.z - z) < 7.5);
+  return (
+    !reserved(s, x, z) &&
+    !atBay(x, z) &&
+    !theirs(s, x, z) &&
+    ![...s.cars, ...s.traffic].some((o) => o !== c && Math.hypot(o.x - x, o.z - z) < 7.5)
+  );
 }
 
 const turnTo = (a, b, k) => {

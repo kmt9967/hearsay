@@ -11,7 +11,7 @@ const ring = (n, f) => {
   for (let k = 0; k < n; k++) f((k / n) * Math.PI * 2, k);
 };
 /** A way to draw in a prop's own directions: r to its right, f towards its front. */
-const turn = (x, z, a) => {
+export const turn = (x, z, a) => {
   const s = Math.sin(a),
     c = Math.cos(a);
   return (r, y, f) => [x + r * c + f * s, y, z - r * s + f * c];

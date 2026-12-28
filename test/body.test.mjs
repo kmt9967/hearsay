@@ -175,8 +175,8 @@ test('a door against a wall makes you use the other one; no room either side and
   assert.equal(p.car, null);
   assert.ok(p.z > c.z + 1, `got out at ${p.z} beside ${c.z}`);
   assert.ok(p.board?.out, 'steps out and shuts the door');
-  for (let i = 0; i < 60 && p.board; i++) g.update(T, {});
-  assert.equal(p.board, null);
+  for (let i = 0; i < 100 && p.board; i++) g.update(T, {});
+  assert.equal(p.board, null); /* across the bench and out of the far door */
   const other = s.cars.find((q) => q.id !== 'van');
   Object.assign(other, { x: c.x, z: b.z1 + 3.3, a: Math.PI / 2, v: 0 });
   Object.assign(p, { car: 'van', x: c.x, z: c.z });
@@ -300,4 +300,23 @@ test('the same keys give the same body: jumps, bails and bumps are not random', 
     return JSON.stringify([p.x, p.z, p.h, p.hp, g.state.minds.odile.favour, g.state.seq]);
   };
   assert.equal(play(), play());
+});
+test('a jump tapped for one picture is never lost, however many pictures a second there are', () => {
+  for (const fps of [24, 30, 45, 60, 90, 144]) {
+    let jumped = 0;
+    for (let n = 0; n < 40; n++) {
+      const g = new Game(5),
+        p = g.state.player;
+      for (let k = 0; k < 5 + n; k++) g.update(1 / fps, {});
+      g.drain();
+      g.update(1 / fps, { jump: true });
+      let top = p.h ?? 0;
+      for (let k = 0; k < fps / 3; k++) {
+        g.update(1 / fps, {});
+        top = Math.max(top, p.h);
+      }
+      if (top > .3 && g.drain().filter((e) => e.type === 'jump').length === 1) jumped++;
+    }
+    assert.equal(jumped, 40, `at ${fps} pictures a second ${40 - jumped} of 40 taps did nothing`);
+  }
 });

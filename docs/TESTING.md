@@ -2,6 +2,22 @@
 
 Everything on this page was done by software unless it says otherwise. The test laptop is an Intel Core i5-8350U with Intel UHD 620 graphics and 8 GB of memory, Windows 11, Chrome.
 
+## Version 2.3.0, published 28 December 2026
+
+| Check | Result | How to repeat it |
+|---|---|---|
+| Rules of the game, played without a screen | 432 of 432 tests pass, in one full run | `npm test` (over an hour on the laptop) |
+| Drawing code | 34 of 34 pass, part of the same tests | |
+| The release build in desktop Chrome with real key presses, served from the laptop | 58 of 58 checks pass, no errors in the console | `node test/browser.mjs` |
+| The same on an emulated phone held sideways, played with touches | 16 of 16 checks pass, no page errors | `node test/mobile.mjs` |
+| Games saved by 2.2.0 | 118 of 118 carry on with everything people remember: 60 on foot, 58 at the wheel | two from 1.0.1 are kept in `test/saves` |
+| The published files | All 414 are checked against the build by checksum on every push | `node tools/same.mjs packed site` |
+| The published address | Checked once it is live; the result is added here after | `SITE=https://kmt9967.github.io/hearsay/ REST=20 node test/browser.mjs` |
+
+**Speed on the test laptop**, at 1920x1080 on Medium (drawn at 1224x688), held to 30 pictures a second: 28.4 on foot, 19.7 driving, 20.8 at night, on average, measured while the laptop was slowing itself down now and then. The town has far more in it than in 2.2.0; the two were not measured side by side for this release.
+
+**Not tested:** real phones; Firefox, Safari, macOS, Linux and gamepads; a playtest with outside players. Nobody has listened to the new voices, music and effects.
+
 ## Version 2.2.0, published 19 December 2026
 
 | Check | Result | How to repeat it |

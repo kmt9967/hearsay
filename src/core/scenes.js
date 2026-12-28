@@ -285,3 +285,77 @@ export const TALKS = [
     'You can eat your supper.',
   ],
 ];
+/** What strangers say to each other, standing about in twos and threes. Any of their four voices may take either part. `on` says when it fits. */
+export const STREET = [
+  { lines: ['Are you going down to the beach on Sunday?', 'If the wind drops.', 'It never drops. Bring a coat.'] },
+  { lines: ['My sister has moved into the flats by the park.', 'What is it like?', 'She can hear the man upstairs think.'] },
+  { lines: ['I had the fish at the harbour last night.', 'Any good?', 'I am still thinking about it.'] },
+  { lines: ['Did you ever find your keys?', 'They were in the door.', 'All night?', 'All night.'] },
+  {
+    lines: ['They want to build another one of those by the quay.', 'Another what?', 'Nobody will say. That is what worries me.'],
+  },
+  { lines: ['How is the new job?', 'I have a chair. It turns round.', 'Then you have made it.'] },
+  { lines: ['You look tired.', 'The baby has found out about mornings.', 'Oh, you poor thing.'] },
+  { lines: ['He said he would be here at ten.', 'Which ten?', 'That is a very good question.'] },
+  { lines: ['Petrol has gone up again.', 'I walk. It is free, and I get to complain about my feet.'] },
+  {
+    on: 'case',
+    lines: [
+      'Do you think they will find who burned that boat?',
+      'I think somebody already knows.',
+      'Somebody always does, in this town.',
+    ],
+  },
+  {
+    on: 'case',
+    lines: ['Did you read the Bell today?', 'I read it. I do not believe it.', 'You never believe it.', 'And I am never wrong.'],
+  },
+  {
+    on: 'case',
+    lines: [
+      'Are you going to the gardens for Lantern Night?',
+      'Everybody is. Half of them for the lanterns.',
+      'And the other half?',
+      'To see who gets the blame.',
+    ],
+  },
+  { on: 'morning', lines: ['You are up early.', 'I have not been to bed yet.', 'Then good night.'] },
+  { on: 'evening', lines: ['Shall we eat something?', 'We ate an hour ago.', 'That was an hour ago.'] },
+  { on: 'theft', lines: ['Somebody has been taking cars. Did you hear?', 'Mine is locked.', 'So was theirs.'] },
+  {
+    on: 'knock',
+    lines: ['Somebody was run down in the road.', 'No! Who was driving?', 'Ask ten people. You will get ten names.'],
+  },
+  {
+    on: 'shove',
+    lines: ['They say somebody was knocked flat, right in the street.', 'What for?', 'For standing there, I heard.'],
+  },
+  {
+    on: 'smash',
+    lines: [
+      'Did you hear that crash?',
+      'I heard about it. Six cars, somebody told me.',
+      'It was two.',
+      'It will be ten by supper.',
+    ],
+  },
+  {
+    on: 'crime',
+    lines: [
+      'There is something going on in this town.',
+      'There is always something going on in this town.',
+      'This time the wardens are writing it down.',
+    ],
+  },
+  {
+    on: 'kindness',
+    lines: [
+      'Somebody stopped to help a stranger yesterday.',
+      'What did they want for it?',
+      'Nothing. That is what everybody is talking about.',
+    ],
+  },
+  { on: 'known', lines: ['Do not look now. Is that the one they are all talking about?', 'Where?', 'I said, do not look!'] },
+  { on: 'known', lines: ['That coat. I have heard about that coat.', 'Keep your voice down.'] },
+  { on: 'liked', lines: ['That is the one who has been helping people.', 'Really? They look so ordinary.', 'The good ones do.'] },
+];

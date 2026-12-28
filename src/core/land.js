@@ -130,22 +130,37 @@ export const BRIDGE = (() => {
 
 const CELL = 24,
   near = new Map();
+const cell = (i, j) => (i + 512) * 1024 + j + 512;
 RIDGE.forEach((p, k) => {
-  const key = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`;
+  const key = cell(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
   (near.get(key) ?? near.set(key, []).get(key)).push(k);
 });
+const round = new Map(); // the points of a cell and the eight about it, put together the first time somebody asks
+const about = (i, j) => {
+  const key = cell(i, j);
+  let all = round.get(key);
+  if (!all) {
+    all = [];
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) all.push(...(near.get(cell(a, b)) ?? []));
+    round.set(key, all);
+  }
+  return all;
+};
+const REACH = [
+  Math.min(...RIDGE.map((p) => p.x)) - 20,
+  Math.max(...RIDGE.map((p) => p.x)) + 20,
+  Math.min(...RIDGE.map((p) => p.z)) - 20,
+  Math.max(...RIDGE.map((p) => p.z)) + 20,
+];
 /** The nearest point of the road to (x, z) within 20 m: { p, d (sideways, + to the left of travel), k }, or null. */
 export function onRoad(x, z) {
   let best = null;
-  const i = Math.floor(x / CELL),
-    j = Math.floor(z / CELL);
-  for (let a = i - 1; a <= i + 1; a++)
-    for (let b = j - 1; b <= j + 1; b++)
-      for (const k of near.get(`${a},${b}`) ?? []) {
-        const p = RIDGE[k],
-          d = Math.hypot(x - p.x, z - p.z);
-        if (d < 20 && (!best || d < best.dist)) best = { p, k, dist: d };
-      }
+  if (!(x > REACH[0] && x < REACH[1] && z > REACH[2] && z < REACH[3])) return null;
+  for (const k of about(Math.floor(x / CELL), Math.floor(z / CELL))) {
+    const p = RIDGE[k],
+      d = Math.hypot(x - p.x, z - p.z);
+    if (d < 20 && (!best || d < best.dist)) best = { p, k, dist: d };
+  }
   if (!best) return null;
   const { p, k } = best;
   best.d = (x - p.x) * p.dz - (z - p.z) * p.dx;
@@ -184,7 +199,7 @@ export const RURAL = [
 /** The farms' fenced paddocks: [x0, z0, x1, z1, gate x, gate z]. */
 export const PADDOCKS = [
   [12, -152, 84, -130, 48, -130],
-  [512, -80, 560, -62, 536, -80],
+  [512, -76, 560, -58, 536, -76],
 ];
 /** The lookout above the town: a level place beside the road where the land falls away towards the harbour, with a rail along the drop. */
 export const LOOKOUT = (() => {
@@ -201,21 +216,26 @@ const G = 1.5,
   BANK = .45;
 const SHAPED = (() => {
   const out = new Float32Array(GX * GZ),
-    half = ROAD_W / 2;
+    half = ROAD_W / 2,
+    X = Float64Array.from(RIDGE, (q) => q.x),
+    Z = Float64Array.from(RIDGE, (q) => q.z);
   for (let b = 0; b < GZ; b++)
     for (let a = 0; a < GX; a++) {
       const x = WILD.x0 + a * G,
         z = WILD.z0 + b * G,
         h = hills(x, z);
       let best = Infinity,
-        p = null;
-      for (const q of RIDGE) {
-        const d = (x - q.x) ** 2 + (z - q.z) ** 2;
+        at = 0;
+      for (let k = 0; k < X.length; k++) {
+        const u = x - X[k],
+          w = z - Z[k],
+          d = u * u + w * w;
         if (d < best) {
           best = d;
-          p = q;
+          at = k;
         }
       }
+      const p = RIDGE[at];
       const e = Math.max(0, Math.sqrt(best) - half - 3) * BANK,
         /* level with the road for 3 m past its edge, then the bank */ ry = p.y,
         over = p.s > BRIDGE.from - 4 && p.s < BRIDGE.to + 4;

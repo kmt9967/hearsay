@@ -6,7 +6,8 @@ import { Game } from '../src/core/game.js';
 import { half, rounds } from '../src/core/fleet.js';
 import { BUILDINGS, DOORS, NODES, PLACES, SHORE, WIDTH, blockRect, collide, groundAt, inWall } from '../src/core/city.js';
 import { SOLIDS, overlap } from '../src/core/solids.js';
-import { STEP_UP } from '../src/core/body.js';
+import { INDOORS, STEP_UP } from '../src/core/body.js';
+import { homeAt } from '../src/core/homes.js';
 import { STEP_AT } from '../src/core/night.js';
 
 const walls = (p, r) => inWall(p, r); // the six rooms you can walk into are hollow: only their walls count
@@ -39,6 +40,7 @@ test('the list of solids matches what the town draws', async () => {
   ])
     assert.ok(kinds.has(k), k);
   const LIMIT = {
+    lowwall: 15.5,
     railing: 7,
     hut: 3.6,
     pond: 4.5,
@@ -68,13 +70,13 @@ test('running into every solid thing in town from eight sides never goes through
         back = (o.r ?? Math.hypot(o.w, o.d)) + 1.6;
       const from = { x: o.x - x * back, z: o.z - z * back };
       if (walls(from, .45) || inside(from, .45)) continue; // only from where a person can stand
-      Object.assign(p, { ...from, vx: 0, vz: 0, h: 0, vy: 0, car: null, hidden: false });
+      Object.assign(p, { ...from, vx: 0, vz: 0, h: 0, vy: 0, lv: 0, car: null, hidden: false });
       for (let s = 0; s < 40; s++) {
         g.walk(1 / 30, { x, z, run: true });
         const hit = inside(p, .45, groundAt(p.x, p.z) + p.h + STEP_UP);
         assert.ok(!hit, `${o.kind} at ${o.x},${o.z} from ${k}: ${p.x.toFixed(2)},${p.z.toFixed(2)}`);
-        assert.ok(!walls(p, .45), `wall near ${o.kind}`);
-      }
+        assert.ok(!walls(p, homeAt(p.x, p.z) ? INDOORS : .45), `wall near ${o.kind}`);
+      } /* up a porch and in at an open door you are as wide as the rooms allow */
       tries++;
     }
   assert.ok(tries > 2500, `${tries} runs`);

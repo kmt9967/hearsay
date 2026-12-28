@@ -1,4 +1,8 @@
 // Your notebook: who tells whom (the Wire), the jury, the case, work for hire, and the map.
+import { owned, whereIs } from '../core/keep.js';
+import { LIST } from '../core/homes.js';
+import { yours } from '../core/living.js';
+import { burns, level } from '../core/fuel.js';
 import { BY_ID, CAST, JURORS, SUSPECTS } from '../core/cast.js';
 import { CLUES, clueText, MOTIVE } from '../core/case.js';
 import { DOORS, PLACES, VENUES, called } from '../core/city.js';
@@ -6,8 +10,11 @@ import { CARDS, TRIALS, medalOf, venueDoor } from '../core/outings.js';
 import { HANDS } from '../core/counter.js';
 import { ROOMS } from '../core/rooms.js';
 import { plan } from '../core/people.js';
+import { BED } from '../core/doorsteps.js';
 import { retell } from '../core/talk.js';
 import { MEMORY } from '../core/will.js';
+import { GOODS, POCKET, pocketed } from '../core/shops.js';
+import { codeOf, keyName } from '../input.js';
 import { $, blame, chain, face, fill, first, h, list, stance } from './dom.js';
 import { drawMap, placeAt } from './map.js';
 
@@ -16,6 +23,7 @@ export const PAGES = [
   ['jury', 'The Jury'],
   ['case', 'The Case'],
   ['work', 'Work'],
+  ['bag', 'Pockets'],
   ['bell', 'The Bell'],
   ['map', 'Map'],
 ];
@@ -277,6 +285,7 @@ export class Notebook {
           m.past.slice(0, 3).map((e) => h('li', { class: MEMORY[e.what][0] > 0 ? 'y' : 'n' }, `"${MEMORY[e.what][1]}"`)),
         ),
       ],
+      BED[id] && h('p', { class: 'note' }, `Lives ${BED[id].says}. At home from half past ten at night: you could knock.`),
       find,
     );
   }
@@ -490,6 +499,108 @@ export class Notebook {
     ];
   }
 
+  bag() {
+    const { game } = this.app,
+      p = game.state.player,
+      list = Object.entries(p.bag ?? {}).filter(([, n]) => n > 0),
+      good = ([, hp, wind]) =>
+        [hp && `health +${hp}`, wind && (wind >= 1 ? 'all your breath back' : 'some breath back')].filter(Boolean).join(', '),
+      up = (t) => t[0].toUpperCase() + t.slice(1),
+      owe = Object.entries(game.state.shops?.owe ?? {});
+    return [
+      h(
+        'div',
+        { class: 'lead' },
+        h('h2', {}, 'In your pockets'),
+        h(
+          'p',
+          {},
+          list.length
+            ? `${pocketed(p)} of ${POCKET} things. ${keyName(codeOf(this.app.options, 'bag'))} uses the one that would do you most good.`
+            : 'Nothing to eat or mend yourself with. The grocery, the chemist and the shop at the pumps sell things you can carry.',
+        ),
+      ),
+      h(
+        'div',
+        { class: 'cards' },
+        list.map(([k, n]) =>
+          h(
+            'button',
+            {
+              class: 'card',
+              onclick: () => {
+                this.app.mode('play');
+                this.app.pocket(k);
+              },
+            },
+            h('div', {}, h('b', {}, up(GOODS[k][3])), h('span', {}, `${up(good(GOODS[k]))}. Click to use one.`)),
+            h('strong', {}, `x${n}`),
+          ),
+        ),
+        p.keeps?.torch &&
+          h(
+            'button',
+            {
+              class: `card ${p.light ? 'y' : ''}`,
+              onclick: () => {
+                this.app.torch();
+                this.draw();
+              },
+            },
+            h(
+              'div',
+              {},
+              h('b', {}, 'Torch'),
+              h('span', {}, p.light ? 'On. Click to switch it off.' : 'Off. Click to switch it on.'),
+            ),
+          ),
+        p.keeps?.umbrella &&
+          h(
+            'button',
+            {
+              class: `card ${p.brolly === false ? '' : 'y'}`,
+              onclick: () => {
+                this.app.brolly();
+                this.draw();
+              },
+            },
+            h(
+              'div',
+              {},
+              h('b', {}, 'Umbrella'),
+              h(
+                'span',
+                {},
+                p.brolly === false
+                  ? 'You leave it closed. Click to use it when it rains.'
+                  : 'It opens by itself when it rains. Under it, only somebody close can see who you are. Click to leave it closed.',
+              ),
+            ),
+          ),
+        p.keeps?.scanner &&
+          h(
+            'article',
+            { class: 'card' },
+            h(
+              'div',
+              {},
+              h('b', {}, 'Warden radio'),
+              h('span', {}, 'Wardens within 160 m show on your small map, even out of sight.'),
+            ),
+          ),
+      ),
+      owe.length > 0 &&
+        h(
+          'div',
+          { class: 'lead' },
+          h('h2', {}, 'Owed'),
+          owe.map(([id, d]) =>
+            h('p', {}, `${up(ROOMS[id].name)}: ${d.cost} crowns for what you walked out with. Pay at the counter.`),
+          ),
+        ),
+    ];
+  }
+
   map() {
     return [
       h('canvas', { id: 'bigmap', 'aria-label': 'Map of Saltmarrow' }),
@@ -500,6 +611,47 @@ export class Notebook {
           'p',
           {},
           "Click a place, or anywhere in the hills, to mark it. Diamonds are two-wheelers: green, the town's free bicycles; orange, motorcycles and the moped.",
+        ),
+        h(
+          'div',
+          { class: 'cars' },
+          h('h3', {}, 'Your cars'),
+          owned(this.app.game.state).map((c) => {
+            const g = this.app.game,
+              at = whereIs(g.state, c),
+              d = Math.round(c.damage ?? 0);
+            return h(
+              'button',
+              { class: 'plain', onclick: () => this.pin({ x: c.x, z: c.z }) },
+              h('b', {}, g.nameOf(c)[0].toUpperCase() + g.nameOf(c).slice(1)),
+              h(
+                'small',
+                {},
+                `${typeof at === 'string' ? at[0].toUpperCase() + at.slice(1) : `Near ${PLACES[at.near].name}`}. ${burns(c) ? `Petrol ${Math.round(level(c) * 100)}%. ` : ''}${d < 2 ? 'Good order' : d < 40 ? 'Some dents' : d < 75 ? 'Needs mending' : 'Barely runs'}`,
+              ),
+            );
+          }),
+        ),
+        h(
+          'div',
+          { class: 'cars' },
+          h('h3', {}, 'Houses'),
+          LIST.filter((q) => q.sale).map((q) => {
+            const s = this.app.game.state,
+              own = yours(s, q.id);
+            return h(
+              'button',
+              { class: 'plain', onclick: () => this.pin({ x: q.step.x, z: q.step.z }) },
+              h('b', {}, `Number ${q.id}`),
+              h(
+                'small',
+                {},
+                own
+                  ? `Yours${s.homes.own[q.id] === 'rent' ? `, ${q.sale.rent} crowns a day` : ''}. ${s.homes.safe ? `${s.homes.safe} crowns in the strongbox.` : 'Bed, wardrobe, strongbox, kitchen.'}`
+                  : `To let at ${q.sale.rent} a day, or ${q.sale.buy} to buy. Open to view 8 to 8.`,
+              ),
+            );
+          }),
         ),
         Object.entries(PLACES).map(([id, p]) =>
           h('button', { class: `plain${this.app.pinned === id ? ' on' : ''}`, onclick: () => this.pin(id) }, p.name),

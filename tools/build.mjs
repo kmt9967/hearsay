@@ -7,7 +7,7 @@ const serve = process.argv.includes('--serve');
 if (refresh()) console.log('src/core/solids-data.js brought up to date');
 if (!serve) rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist', { recursive: true });
-cpSync('public', 'dist', { recursive: true });
+cpSync('public', 'dist', { recursive: true, filter: (f) => !f.endsWith('light.png') }); // the game reads the smaller light.webp, pixel for pixel the same
 cpSync('src/index.html', 'dist/index.html');
 const ctx = await context({
   entryPoints: [

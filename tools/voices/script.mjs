@@ -4,7 +4,7 @@ import '../../src/core/game.js';
 import { keyOf, manner, script } from '../../src/core/speech.js';
 import { GREET } from '../../src/core/lines.js';
 import { MORE } from '../../src/core/greets.js';
-import { TALKS } from '../../src/core/scenes.js';
+import { STREET, TALKS } from '../../src/core/scenes.js';
 import { ANSWER, CAUGHT, CHASE, LOST, OWN, SMALL } from '../../src/core/words.js';
 const all = script();
 await mkdir('.cache/voices', { recursive: true });
@@ -33,7 +33,9 @@ for (const id of Object.keys(all))
             .map((t) => keyOf(manner(id, t))),
         ),
       ].filter((k) => all[id].has(k))
-    : [...all[id].keys()];
+    : [...all[id].keys()].filter(
+        (k) => !STREET.some((q) => q.lines.some((t) => keyOf(manner(id, t)) === k)),
+      ); /* what groups in the street say goes in the second file, fetched when you come near one */
 await writeFile('.cache/voices/first.json', JSON.stringify(first));
 console.log(
   Object.keys(all).length,

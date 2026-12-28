@@ -222,6 +222,80 @@ export class Mesh {
     if (has('t')) this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], mat, tint);
     if (has('b')) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], mat, tint);
   }
+  /** Something soft: a box along the axes with rounded edges, its sides swelling a little (`puff`) as a stuffed cushion's do. */
+  soft(x0, y0, z0, x1, y1, z1, r, puff, mat, tint = WHITE, skip = '') {
+    const lo = [x0, y0, z0],
+      hi = [x1, y1, z1],
+      mid = lo.map((v, k) => (v + hi[k]) / 2),
+      half = lo.map((v, k) => (hi[k] - v) / 2),
+      R = Math.min(r, ...half.map((v) => v * .98)),
+      s = 1 / SURFACE[mat],
+      layer = LAYER[mat],
+      c = rgb(tint),
+      steps = (k) => {
+        const h = half[k],
+          i = h - R;
+        const mid = h > R * 2.5 && puff ? [0] : [];
+        return R > .06 ? [-h, -i - R * .38, -i, ...mid, i, i + R * .38, h] : [-h, -i - R * .2, ...mid, i + R * .2, h];
+      };
+    for (const [axis, sign, name] of [
+      [0, 1, 'e'],
+      [0, -1, 'w'],
+      [1, 1, 't'],
+      [1, -1, 'b'],
+      [2, 1, 's'],
+      [2, -1, 'n'],
+    ]) {
+      if (skip.includes(name)) continue;
+      const a = (axis + 1) % 3,
+        b = (axis + 2) % 3,
+        A = steps(a),
+        B = steps(b),
+        o = this.n,
+        w = A.length;
+      for (const q of B)
+        for (const e of A) {
+          const v = [0, 0, 0];
+          v[axis] = half[axis] * sign;
+          v[a] = e;
+          v[b] = q;
+          const core = v.map((g, k) => Math.max(-half[k] + R, Math.min(half[k] - R, g))),
+            n = v.map((g, k) => g - core[k]),
+            l = Math.hypot(...n) || 1,
+            full = puff * Math.max(0, 1 - (e / half[a]) ** 2) * Math.max(0, 1 - (q / half[b]) ** 2);
+          for (let k = 0; k < 3; k++) n[k] /= l;
+          const at = core.map((g, k) => mid[k] + g + n[k] * R);
+          at[axis] += full * sign;
+          n[a] += ((2 * puff * e) / half[a] ** 2) * (1 - (q / half[b]) ** 2);
+          n[b] += ((2 * puff * q) / half[b] ** 2) * (1 - (e / half[a]) ** 2);
+          const m = Math.hypot(...n);
+          this.vert(
+            ...at,
+            n[0] / m,
+            n[1] / m,
+            n[2] / m,
+            (axis === 0 ? at[2] : at[0]) * s,
+            (axis === 1 ? at[2] : at[1]) * s,
+            c,
+            layer,
+          );
+        }
+      for (let j = 0; j + 1 < B.length; j++)
+        for (let i = 0; i + 1 < w; i++) {
+          const p = o + j * w + i,
+            q = p + 1,
+            t = p + w,
+            u = t + 1;
+          if (sign > 0) {
+            this.face(p, q, u);
+            this.face(p, u, t);
+          } else {
+            this.face(p, u, q);
+            this.face(p, t, u);
+          }
+        }
+    }
+  }
   /** A round post, smooth all the way round. rings: [radius, height] from the bottom up. */
   turned(x, z, rings, mat, tint = WHITE, seg = 8, y = 0) {
     const s = 1 / SURFACE[mat],
@@ -300,8 +374,8 @@ export class Panes {
     this.i = [];
     this.n = 0;
   }
-  /** kind: 0 a room, 1 a shop, 2 always dark. seed: 0 to 1, one per window. */
-  quad(a, b, c, d, nx, nz, kind, seed) {
+  /** kind: 0 a room, 1 a shop, 2 always dark. seed: 0 to 1, one per window. hours: when a shop is lit (shopHours in spill.js). */
+  quad(a, b, c, d, nx, nz, kind, seed, hours = [0, 48, 1]) {
     const w = Math.hypot(b[0] - a[0], b[2] - a[2]),
       h = d[1] - a[1],
       o = this.n;
@@ -314,7 +388,7 @@ export class Panes {
       this.p.push(...e);
       this.d.push(nx * 127, 0, nz * 127, 0);
       this.t.push(u, v, w, h);
-      this.s.push(kind, seed);
+      this.s.push(kind, seed, hours[0] + (hours[2] > 0 ? 100 : 0), hours[1]);
       this.n++;
     });
     this.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
@@ -324,7 +398,7 @@ export class Panes {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.d), 4, true));
     g.setAttribute('aPane', new THREE.Float32BufferAttribute(this.t, 4));
-    g.setAttribute('aRoom', new THREE.Float32BufferAttribute(this.s, 2));
+    g.setAttribute('aRoom', new THREE.Float32BufferAttribute(this.s, 4));
     g.setIndex(this.i);
     g.computeBoundingSphere();
     return g;

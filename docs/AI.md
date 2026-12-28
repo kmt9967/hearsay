@@ -7,7 +7,7 @@ The code is in `src/core`: `mind.js` (beliefs), `people.js` (daily life), `will.
 Two kinds of people live in town:
 
 - **22 townspeople with minds.** Seven of them are the jury, four are suspects, four are wardens. Everything on this page is about them.
-- **36 passers-by and six shopkeepers.** They have homes, work, lunch and errands, step out of the way and react to crashes, but keep no beliefs of their own. A passer-by who saw you do something may tell the next townsperson they meet.
+- **90 passers-by, and the shopkeepers.** They have homes, work, lunch and errands, step out of the way and react to crashes, but keep no beliefs of their own. A passer-by who saw you do something may tell the next townsperson they meet.
 
 ```
  something happens ──► who could see it? ──► BELIEF: what, how bad, how sure, who, and from whom

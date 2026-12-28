@@ -57,6 +57,7 @@ export function printPaper(game) {
     smash: ['a car smashed', 'cars smashed'],
     kerb: ['a lamp post or a bench driven into', 'lamp posts and benches driven into'],
     redlight: ['a red light run', 'red lights run'],
+    splash: ['somebody soaked by a car', 'people soaked by cars'],
     theft: ['a car taken', 'cars taken'],
     knock: ['somebody run down', 'people run down'],
   };

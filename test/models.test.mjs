@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { axle } from '../tools/axle.mjs';
+import { alike } from '../src/render/bikes.js';
 
 const facts = JSON.parse(readFileSync('public/assets/cars/cars.json', 'utf8'));
 const load = (k) => {
@@ -52,4 +53,75 @@ test('every car model keeps its wheel square, round and on the ground', async ()
     for (const [a, b] of [pair((w) => w[2] > 0), pair((w) => w[2] < 0)])
       assert.ok(a && b && Math.abs(a[2] - b[2]) < .05 && Math.abs(a[0] + b[0]) < .06, `${k}: wheels not in matching pairs`);
   }
+});
+test('every two-wheeler is packed, and its named parts hold their mesh one level down', () => {
+  for (const kind of Object.keys(JSON.parse(readFileSync('public/assets/bikes/bikes.json')))) {
+    const b = readFileSync(`public/assets/bikes/${kind}.glb`),
+      j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+    assert.ok(j.extensionsRequired?.includes('EXT_meshopt_compression'), `${kind} is not packed: run node tools/bikes-pack.mjs`);
+    assert.ok(b.length < 450e3, `${kind} is ${(b.length / 1e3).toFixed(0)} KB`);
+    for (const name of ['body', 'front', 'rear']) {
+      const n = j.nodes.find((q) => q.name === name);
+      assert.ok(
+        n && n.mesh === undefined && n.children?.length,
+        `${kind}: ${name} must keep its own place, with the mesh under it (render/bikes.js)`,
+      );
+    }
+  }
+});
+
+test('two-wheelers: whatever a surface came with, all ask for one shader, or one more if lacquered, and what they look like is not touched', () => {
+  const pic = () => new THREE.DataTexture(new Uint8Array(4), 1, 1),
+    M = THREE.MeshStandardMaterial,
+    P = THREE.MeshPhysicalMaterial,
+    maps = ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'normalMap'];
+  const came = [
+    new M({ roughness: .3, color: '#a01010' }),
+    new M({ map: pic() }),
+    new M({ map: pic(), normalMap: pic(), roughnessMap: pic(), metalnessMap: pic(), metalness: .7 }),
+    new M({ map: pic(), emissiveMap: pic(), aoMap: pic() }),
+    new P({ clearcoat: .8, map: pic() }),
+    new P({ clearcoat: .5 }),
+  ];
+  const kept = came.map((m) => ({
+      color: m.color.getHex(),
+      roughness: m.roughness,
+      metalness: m.metalness,
+      emissive: m.emissive.getHex(),
+      coat: m.clearcoat ?? 0,
+      own: maps.filter((k) => m[k]).map((k) => [k, m[k]]),
+    })),
+    now = came.map(alike);
+  const asks = (m) =>
+    JSON.stringify([
+      m.type,
+      m.defines,
+      m.transparent,
+      m.vertexColors,
+      m.clearcoat > 0,
+      m.sheen > 0,
+      m.transmission > 0,
+      m.iridescence > 0,
+      maps.map((k) => !!m[k]),
+    ]);
+  assert.equal(new Set(now.slice(0, 4).map(asks)).size, 1);
+  assert.equal(new Set(now.slice(4).map(asks)).size, 1);
+  assert.ok(!now[0].isMeshPhysicalMaterial, 'plain surfaces do not pay for lacquer');
+  const clear = [new M({ transparent: true }), new P({ transparent: true, clearcoat: 1, map: pic() })].map(alike);
+  assert.equal(new Set(clear.map(asks)).size, 1);
+  now.forEach((m, i) => {
+    const w = kept[i];
+    assert.deepEqual(
+      [m.color.getHex(), m.roughness, m.metalness, m.emissive.getHex()],
+      [w.color, w.roughness, w.metalness, w.emissive],
+    );
+    assert.ok(Math.abs((m.clearcoat ?? 0) - w.coat) < .001);
+    for (const [k, t] of w.own) assert.equal(m[k], t, `${k} replaced`);
+  });
+  assert.ok(
+    alike(new M({ transparent: true })).forceSinglePass,
+    'see-through: drawn once, not back and front with a shader each',
+  );
+  const tinted = new M({ vertexColors: true });
+  assert.equal(alike(tinted), tinted);
 });

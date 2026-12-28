@@ -16,19 +16,46 @@ function watch(seed, minutes = 10) {
     s = g.state,
     T = s.traffic;
   s.player.hidden = true;
-  const r = { far: {}, still: {}, longest: {}, reds: [], rolled: [], touching: 0, longestTouch: 0, n: 0, standing: 0 },
-    prev = {},
-    touch = {};
-  for (const c of T) {
-    r.far[c.id] = 0;
+  const r = {
+      far: {},
+      still: {},
+      longest: {},
+      reds: [],
+      rolled: [],
+      touching: 0,
+      longestTouch: 0,
+      n: 0,
+      standing: 0,
+      parked: {},
+    },
+    touch = {},
+    seen = {};
+  let prev = {};
+  /* Cars come and go: people drive to work and park, and fewer are out at some hours. Each is watched while it is on the road. */
+  const meet = (c) => {
+    r.far[c.id] ??= 0;
     r.still[c.id] = 0;
-    r.longest[c.id] = 0;
+    r.longest[c.id] ??= 0;
+    seen[c.id] ??= 0;
     prev[c.id] = { ...c, low: c.v };
-  }
+  };
+  for (const c of T) meet(c);
   for (let k = 0; k < minutes * 600; k++) {
     g.update(.1, {});
     g.drain();
+    prev = Object.fromEntries(T.filter((c) => prev[c.id]).map((c) => [c.id, prev[c.id]]));
     for (const c of T) {
+      if (!prev[c.id]) meet(c);
+      /* Left at a pump or in a bay of the car park while its driver is out of it: parked, not in the traffic. Timed on its own, so that one which never leaves still shows. */
+      if (c.fill?.phase === 'fill' && c.park?.out) {
+        r.parked[c.id] = (r.parked[c.id] ?? 0) + .1;
+        r.longestParked = Math.max(r.longestParked ?? 0, r.parked[c.id]);
+        r.still[c.id] = 0;
+        prev[c.id] = { ...c, low: c.v };
+        continue;
+      }
+      r.parked[c.id] = 0;
+      seen[c.id] += .1;
       const p = prev[c.id];
       r.n++;
       r.far[c.id] += Math.abs(c.v) * .1;
@@ -54,7 +81,7 @@ function watch(seed, minutes = 10) {
     }
     for (let a = 0; a < T.length; a++)
       for (let b = a + 1; b < T.length; b++) {
-        const key = `${a},${b}`,
+        const key = `${T[a].id},${T[b].id}`,
           d = Math.hypot(T[a].x - T[b].x, T[a].z - T[b].z),
           into = d < Math.min(len(T[a]), len(T[b])) * .35;
         touch[key] = into ? (touch[key] ?? 0) + .1 : 0;
@@ -62,18 +89,30 @@ function watch(seed, minutes = 10) {
         r.longestTouch = Math.max(r.longestTouch, touch[key]);
       }
   }
+  for (const id in r.far)
+    if (seen[id] < 60) delete r.far[id];
+    else
+      r.far[id] *=
+        (minutes * 60) /
+        seen[id]; /* metres in ten minutes at the pace it kept while it was out; less than a minute says nothing */
+  r.watched = Object.keys(r.far).length;
   return r;
 }
 const runs = new Map(),
   run = (seed) => runs.get(seed) ?? runs.set(seed, watch(seed)).get(seed);
 
 test('traffic keeps flowing: every car gets about town and none stands still for a minute', () => {
-  for (const seed of [11, 7]) {
+  for (const seed of [11, 7, 3]) {
     const r = run(seed),
       slow = Object.entries(r.far).filter(([, m]) => m < 1200),
       stuck = Object.entries(r.longest).filter(([, t]) => t > 60);
+    assert.ok(r.watched >= 20, `seed ${seed}: only ${r.watched} cars watched`);
     assert.deepEqual(slow, [], `seed ${seed}: cars that hardly moved in ten minutes`);
     assert.deepEqual(stuck, [], `seed ${seed}: cars stood still more than a minute at a time`);
+    assert.ok(
+      (r.longestParked ?? 0) < 200,
+      `seed ${seed}: a car stood ${r.longestParked?.toFixed(0)} s at the pumps or in the car park with its driver out`,
+    );
     // Lights, stop signs, people on crossings and pulling in to the kerb all mean standing: about a fifth of the time. More than
     // a third would be a jam.
     assert.ok(r.standing / r.n < .35, `seed ${seed}: ${Math.round((r.standing / r.n) * 100)}% of the time standing`);
@@ -81,7 +120,7 @@ test('traffic keeps flowing: every car gets about town and none stands still for
 });
 
 test('nobody drives over a stop line on red, or through a stop sign without stopping', () => {
-  for (const seed of [11, 7]) {
+  for (const seed of [11, 7, 3]) {
     const r = run(seed);
     assert.deepEqual(r.reds, [], `seed ${seed}: through a red light`);
     assert.deepEqual(r.rolled, [], `seed ${seed}: rolled through a stop sign`);
@@ -89,7 +128,7 @@ test('nobody drives over a stop line on red, or through a stop sign without stop
 });
 
 test('cars take turns at junctions instead of driving into each other', () => {
-  for (const seed of [11, 7]) {
+  for (const seed of [11, 7, 3]) {
     const r = run(seed);
     assert.ok(r.longestTouch <= 1, `seed ${seed}: two cars stayed inside each other for ${r.longestTouch.toFixed(1)} s`);
     assert.ok(r.touching < 30, `seed ${seed}: ${r.touching} frames of cars touching`);

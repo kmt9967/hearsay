@@ -380,6 +380,26 @@ export const PASSER = {
   again: ['You again?', 'Not you again!'],
   hit: ['Ow! Somebody help!', 'Help! I was hit!'],
   saw: ['Did you see that?', 'Oh, my word!'],
+  soak: ['Hey! I am soaked!', 'Look at my coat! Thank you very much!'],
+  swim: ['Look! Somebody is swimming in their clothes!', 'Is that person all right out there?'],
+  rough: ['Get out of the water!', 'They will drown in that!'],
+};
+/** At their own front door, or in their own front room: passers-by at home, in any of the four street voices. */
+export const HOUSE = {
+  in: ['Oh, hello. Come in, come in. Mind the step.', 'A visitor! Come in, I was just putting the kettle on.'],
+  out: ['Who are you? Get out of my house!', 'Hey! This is my home! Out!'],
+  wardens: ['That is it. I am calling the wardens.', 'I warned you. The wardens are on their way.'],
+  night: ['Do you know what time it is? Go away!', 'It is the middle of the night! Go home!'],
+  no: ['You? No. Off my porch, please.', 'I remember you. The answer is no.'],
+  tomorrow: ['It is a bit late for visitors. Try me tomorrow.', 'Not tonight, thank you. Tomorrow, maybe.'],
+  call: ['Evening, neighbour. I saw your light was on.', 'Hello. I thought I would look in on you.'],
+  gift: ['I brought you a pie. Do not argue, it is only small.', 'Here, I made too much. Have a pie.'],
+  turned: ['Oh. Another night, then.', 'Never mind. I will come by again.'],
+  leave: ['Thank you for the coffee. Good night, neighbour.', 'I had better get home. Thank you for having me.'],
+  late: ['Well, it is getting late. I should let you go.', 'It was nice of you to come by. Good night, now.'],
+  quiet: ['Honestly? Nobody has said a word about you.', 'It has been quiet. I like it quiet.'],
+  good: ['People speak well of you, you know.', 'I heard you did somebody a good turn.'],
+  bad: ['Well, since you ask, I have heard things.', 'You will not like it, but people are talking.'],
 };
 /** A driver hauled out of their own car: as it happens, and then their own way of taking it. */
 /** A driver whose car broke down, when you help get it going: each of the four stranger voices. */
@@ -388,6 +408,22 @@ export const HELPED = {
   s2: ['Thank you, really. Most people just drive round me.', 'That is so kind of you. I owe you one.'],
   s3: ['Hey, thanks! You know your way round an engine.', 'Appreciate it, friend. She is running again.'],
   s4: ['Bless you. My husband said this car was a lemon.', 'Thank you. I will tell everyone a stranger stopped to help.'],
+};
+/** What passers-by say of their own day, in the street voices: something they saw, told at work, and the answer; their car gone from the kerb; the rain. */
+export const DAY = {
+  theft: ['I saw somebody take a car that was not theirs.'],
+  knock: ['I saw somebody run down in the road.'],
+  shove: ['I saw somebody knocked flat in the street.'],
+  smash: ['Somebody drove straight into another car, right in front of me.'],
+  redlight: ['Somebody went straight through a red light.'],
+  kerb: ['Somebody drove into the street furniture and kept going.'],
+  splash: ['A car went through a puddle and soaked somebody.'],
+  trespass: ['Somebody walked into a house without being asked.'],
+  shoplift: ['I saw somebody walk out of a shop without paying.'],
+  other: ['You will not believe what I saw today.'],
+  reply: ['No! Really?', 'In this town?', 'Did you tell a warden?'],
+  gone: ['I left it right here!', 'Somebody has taken my car!'],
+  rain: ['Here comes the rain.', 'I am getting soaked!'],
 };
 export const JACKED = {
   s1: {

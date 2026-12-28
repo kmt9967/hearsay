@@ -1,4 +1,5 @@
 // Loads textures and models, and says what each quality setting means. Every file and its licence is listed in docs/ASSETS.md.
+import { busModel } from './bus.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -153,8 +154,10 @@ async function stack(gl, urls, size, srgb, aniso, step) {
   gl.initTexture(t);
   const c = gl.getContext(),
     at = () => gl.state.bindTexture(c.TEXTURE_2D_ARRAY, gl.properties.get(t).__webglTexture);
-  for (const [k, url] of urls.entries()) {
-    const b = await bitmap(url, size);
+  const all = urls.map((url) => bitmap(url, size));
+  all.forEach((p) => p.catch(() => {})); // fetched side by side, put on the card in order
+  for (const k of urls.keys()) {
+    const b = await all[k];
     at();
     c.pixelStorei(c.UNPACK_FLIP_Y_WEBGL, false);
     c.pixelStorei(c.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -196,27 +199,33 @@ export async function loadAssets(gl, quality, progress = () => {}) {
     kinds = Object.keys(cars);
   let done = 0;
   const each = q.rich ? 3 : 2,
-    total = SURFACES.length * (q.rich ? 2 : 1) + 4 + (ids.length + kinds.length) * each,
+    total = SURFACES.length * (q.rich ? 2 : 1) + 4 + (ids.length + kinds.length) * each + Object.keys(bikes).length,
     step = () => progress(++done / total);
   const model = async (n) => {
     const m = await models.loadAsync(`${dir}${n}`);
     step();
     return m;
   };
+  const small = q.skin <= .5 ? `${dir}half/` : dir,
+    ground = q.texture <= 512 ? `${dir}half/` : dir; // half-size pictures for the settings that would only shrink the big ones (tools/small.py)
   const worn = async (folder, id, bumps) => {
-    const flat = { flip: false, share: q.skin, aniso: Math.min(4, q.aniso) };
+    const flat = { flip: false, share: q.skin <= .5 ? q.skin * 2 : q.skin, aniso: Math.min(4, q.aniso) };
     const [m, map, detail] = await Promise.all([
       model(`${folder}/${id}.glb`),
-      picture(`${dir}${folder}/${id}.webp`, flat, step),
-      q.rich ? picture(`${dir}${folder}/${id}_${bumps}.webp`, { ...flat, srgb: false }, step) : null,
+      picture(`${small}${folder}/${id}.webp`, flat, step),
+      q.rich ? picture(`${small}${folder}/${id}_${bumps}.webp`, { ...flat, srgb: false }, step) : null,
     ]);
     return [id, { scene: m.scene, map, detail }];
   };
-  const out = {};
+  const out = {},
+    two = Object.keys(bikes),
+    wheels = Promise.all(two.map(async (k) => [k, Object.assign(await model(`bikes/${k}.glb`), bikes[k])])),
+    light = models.loadAsync(`${dir}bikes/far.glb`).catch(() => null);
+  wheels.catch(() => {}); // motorcycles and bicycles: their own pictures, no paint; and a light version for when they are some way off
   [out.colour, out.detail, out.wave, out.bake, out.leaves, out.moves, out.people, out.cars] = await Promise.all([
     stack(
       gl,
-      SURFACES.map((n) => `${dir}surface/${n}_colour.webp`),
+      SURFACES.map((n) => `${ground}surface/${n}_colour.webp`),
       q.texture,
       true,
       q.aniso,
@@ -225,7 +234,7 @@ export async function loadAssets(gl, quality, progress = () => {}) {
     q.rich
       ? stack(
           gl,
-          SURFACES.map((n) => `${dir}surface/${n}_detail.webp`),
+          SURFACES.map((n) => `${ground}surface/${n}_detail.webp`),
           q.texture,
           false,
           q.aniso,
@@ -233,19 +242,17 @@ export async function loadAssets(gl, quality, progress = () => {}) {
         )
       : null,
     picture(`${dir}surface/water.webp`, { srgb: false, repeat: true }, step),
-    picture(`${dir}light.png`, { srgb: false, mip: false }, step),
+    picture(`${dir}light.webp`, { srgb: false, mip: false, flip: false }, step),
     picture(`${dir}leaves.webp`, {}, step),
     model('people/moves.glb').then((m) => m.animations),
     Promise.all(ids.map((id) => worn('people', id, 'n'))).then(Object.fromEntries),
     Promise.all(kinds.map((id) => worn('cars', id, 'd'))).then(Object.fromEntries),
   ]);
-  out.bikes = Object.fromEntries(
-    await Promise.all(
-      Object.keys(bikes).map(async (k) => [k, Object.assign(await models.loadAsync(`${dir}bikes/${k}.glb`), bikes[k])]),
-    ),
-  ); // motorcycles and bicycles: their own pictures, no paint
+  out.bikes = Object.fromEntries(await wheels);
+  out.bikesFar = await light;
   for (const id of ids) Object.assign(out.people[id], who.people[id]);
   for (const k of kinds) Object.assign(out.cars[k], cars[k]);
+  out.cars.bus = busModel();
   out.paces = who.moves;
   out.ms = Math.round(performance.now() - started);
   return out;

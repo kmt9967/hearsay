@@ -2,11 +2,15 @@
 import { isTwo, PEDAL } from '../core/ride.js';
 import { kindOf } from '../core/fleet.js';
 import { CAST } from '../core/cast.js';
+import { LIST } from '../core/homes.js';
+import { yours } from '../core/living.js';
+import { STOPS, buses } from '../core/bus.js';
 import { BUILDINGS, DOORS, NX, NZ, PLACES, SHORE, WIDTH, DEPTH, blockRect, EAST, OLD_NX, VENUES } from '../core/city.js';
 import { sees } from '../core/city.js';
 import { dist } from '../core/rng.js';
 import { TRIALS } from '../core/outings.js';
 import { wayTo } from './way.js';
+import { owned } from '../core/keep.js';
 import { SIGN } from '../render/houses.js';
 import { WILD, RIDGE, BRIDGE, RURAL, LOOKOUT, CREEK, FOREST } from '../core/land.js';
 
@@ -77,7 +81,7 @@ function drawing() {
   const g = blockRect(...PLACES.lantern.at);
   c.fillStyle = '#4f7a5b';
   c.fillRect(g.x0, g.z0, 32, 32);
-  const OPEN = { park: '#4f7a5b', square: '#8a8f9a', containers: '#6f6a64', beach: '#c9b98a' };
+  const OPEN = { park: '#4f7a5b', square: '#8a8f9a', containers: '#6f6a64', beach: '#c9b98a', site: '#a08c70' };
   for (const [k, what] of Object.entries(EAST)) {
     const [i, j] = k.split(',').map(Number),
       r = blockRect(i, j);
@@ -198,7 +202,8 @@ export function drawMini(canvas, game, yaw, goal) {
   wayLine(c, game, goal, 1.5);
   flags(c, 2.2);
   wheels(c, game, 1.6);
-  for (const car of game.state.cars) if (car.id === 'van' && p.car !== 'van') dot(c, car.x, car.z, 2, '#efe6d2', '#0f1830');
+  roofs(c, game.state, 2.2, false);
+  for (const car of owned(game.state)) if (p.car !== car.id) dot(c, car.x, car.z, 2, '#efe6d2', '#0f1830');
   for (const q of inSight(game)) {
     const o = game.state.npcs[q.id];
     dot(
@@ -210,12 +215,43 @@ export function drawMini(canvas, game, yaw, goal) {
       '#0f1830',
     );
   }
+  if (p.keeps?.scanner)
+    for (const q of CAST) {
+      const n = q.warden && game.state.npcs[q.id];
+      if (n && !n.inside && dist(n, p) < 160 && !(dist(n, p) < 46 && sees(p, n))) {
+        const d = dist(n, p),
+          m = Math.min(1, 48 / d);
+        dot(c, p.x + (n.x - p.x) * m, p.z + (n.z - p.z) * m, 1.8, n.chase > 0 ? '#ff6f59' : '#7db4ff', '#efe6d2');
+      }
+    } /* the radio from Brightwave: wardens you cannot see */
   if (goal) {
     const d = dist(goal, p),
       m = Math.min(1, 50 / d);
     dot(c, p.x + (goal.x - p.x) * m, p.z + (goal.z - p.z) * m, 3, '#ffb45c', '#0f1830');
   }
   arrow(c, p.x, p.z, p.a, 2.8);
+}
+/** The houses to let and yours: a little roof, green when it is yours. */
+function roofs(c, s, k, all) {
+  for (const h of LIST) {
+    const mine = yours(s, h.id);
+    if (!h.sale || (!mine && !all)) continue;
+    const { x, z } = h.door;
+    c.beginPath();
+    c.moveTo(x - k, z);
+    c.lineTo(x - k, z - k * .9);
+    c.lineTo(x - k * 1.35, z - k * .9);
+    c.lineTo(x, z - k * 2.2);
+    c.lineTo(x + k * 1.35, z - k * .9);
+    c.lineTo(x + k, z - k * .9);
+    c.lineTo(x + k, z);
+    c.closePath();
+    c.fillStyle = mine ? '#6fd08c' : '#efe6d2';
+    c.strokeStyle = '#0f1830';
+    c.lineWidth = k * .5;
+    c.stroke();
+    c.fill();
+  }
 }
 export function drawMap(canvas, game, goal, pin) {
   const w = canvas.clientWidth,
@@ -229,61 +265,62 @@ export function drawMap(canvas, game, goal, pin) {
     p = game.state.player;
   c.setTransform(k * r, 0, 0, k * r, -X0 * k * r, -Z0 * k * r);
   c.drawImage(drawing(), X0, Z0, MW, MH);
-  c.font = `700 ${11.5 / k}px "Atkinson Hyperlegible", sans-serif`;
+  const taken = [],
+    name = (t, x, z, px, fill, bold = 700) => {
+      /* a name where there is room for it: a line up or down if another is in the way, and left out rather than written over one */
+      c.font = `${bold} ${px / k}px "Atkinson Hyperlegible", sans-serif`;
+      const w2 = c.measureText(t).width / 2 + 2 / k,
+        hh = (px * .56) / k;
+      x = Math.max(X0 + w2, Math.min(X0 + MW - w2, x));
+      for (const o of [0, 1, -1, 2, -2]) {
+        const q = z + o * hh * 1.15;
+        if (taken.some((r) => Math.abs(r.x - x) < r.w + w2 && Math.abs(r.z - q) < r.h + hh)) continue;
+        taken.push({ x, z: q, w: w2, h: hh });
+        c.lineWidth = 4 / k;
+        c.strokeStyle = '#0f1830';
+        c.strokeText(t, x, q);
+        c.fillStyle = fill;
+        c.fillText(t, x, q);
+        return;
+      }
+    };
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.lineJoin = 'round';
-  for (const [id, q] of Object.entries(PLACES)) {
-    const b = blockRect(...q.at),
-      x = Math.max(24, Math.min(WIDTH - 24, (b.x0 + b.x1) / 2)),
-      z = q.door === 's' ? b.z1 - 8 : b.z0 + 8;
-    c.lineWidth = 4 / k;
-    c.strokeStyle = '#0f1830';
-    c.strokeText(q.name, x, z);
-    c.fillStyle = pin === id ? '#ffb45c' : '#fff';
-    c.fillText(q.name, x, z);
-  }
+  const old = Object.entries(PLACES).map(([id, q]) => {
+    const b = blockRect(...q.at);
+    return [id, q.name, Math.max(24, Math.min(WIDTH - 24, (b.x0 + b.x1) / 2)), q.door === 's' ? b.z1 - 8 : b.z0 + 8];
+  });
+  for (const [id, t, x, z] of old) if (pin === id) name(t, x, z, 11.5, '#ffb45c');
+  for (const [t, x, z] of HILLS) name(t, x, z, 11.5, '#d8e2f0');
   for (const [t, i, j] of AREAS) {
     const r = blockRect(i, j);
-    c.lineWidth = 4 / k;
-    c.strokeStyle = '#0f1830';
-    c.strokeText(t, r.x1 + 6, r.z0 - 6);
-    c.fillStyle = '#d8e2f0';
-    c.fillText(t, r.x1 + 6, r.z0 - 6);
+    name(t, r.x1 + 6, r.z0 - 6, 11.5, '#d8e2f0');
   }
-  for (const [t, x, z] of HILLS) {
-    c.lineWidth = 4 / k;
-    c.strokeStyle = '#0f1830';
-    c.strokeText(t, x, z);
-    c.fillStyle = '#d8e2f0';
-    c.fillText(t, x, z);
-  }
-  c.font = `600 ${9.5 / k}px "Atkinson Hyperlegible", sans-serif`;
-  for (const [t, x, z] of HILL_SPOTS) {
-    c.lineWidth = 3.5 / k;
-    c.strokeStyle = '#0f1830';
-    c.strokeText(t, x, z);
-    c.fillStyle = '#fff4dc';
-    c.fillText(t, x, z);
-  }
+  for (const [id, t, x, z] of old) if (pin !== id) name(t, x, z, 10.5, '#fff');
+  for (const [t, x, z] of HILL_SPOTS) name(t, x, z, 9.5, '#fff4dc', 600);
   for (const [t, i, j] of SPOTS) {
-    const r = blockRect(i, j),
-      x = (r.x0 + r.x1) / 2,
-      z = (r.z0 + r.z1) / 2 + (i % 2 ? 8 : -7);
-    /* neighbours at different heights, so long names do not run together */ c.lineWidth = 3.5 / k;
-    c.strokeStyle = '#0f1830';
-    c.strokeText(t, x, z);
-    c.fillStyle = '#fff4dc';
-    c.fillText(t, x, z);
+    const r = blockRect(i, j);
+    name(t, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2 + (i % 2 ? 8 : -7), 9.5, '#fff4dc', 600);
   }
+  for (const [t, x, z] of SHOPS) name(t, x, z, 9.5, '#fff4dc', 600);
+  for (const q of STOPS) halt(c, q.bay, 1.7);
+  for (const b of buses(game.state)) dot(c, b.x, b.z, 2.6, '#3fa79c', '#0f1830');
   wayLine(c, game, goal, 2.4);
   flags(c, 3.6);
   wheels(c, game, 2.4);
-  const van = game.car('van');
-  if (p.car !== 'van') dot(c, van.x, van.z, 2.2, '#efe6d2', '#0f1830');
+  roofs(c, game.state, 3.4, true);
+  for (const car of owned(game.state)) if (p.car !== car.id) dot(c, car.x, car.z, 2.6, '#efe6d2', '#0f1830');
   if (goal) dot(c, goal.x, goal.z, 3.4, '#ffb45c', '#0f1830');
   arrow(c, p.x, p.z, p.a, 4);
   return (x, y) => ({ x: x / k + X0, z: y / k + Z0 });
+}
+/** A bus stop: a small teal square. */
+function halt(c, p, r) {
+  c.fillStyle = '#efe8d2';
+  c.fillRect(p.x - r, p.z - r, r * 2, r * 2);
+  c.fillStyle = '#24807a';
+  c.fillRect(p.x - r * .72, p.z - r * .72, r * 1.44, r * 1.44);
 }
 /** The hills: their name, the road, and what is along it. */
 const HILLS = [
@@ -298,6 +335,11 @@ const HILL_SPOTS = [
   ['Cabin', 257, -212],
 ];
 /** The new districts' names, and what is worth finding in them. */
+const SHOPS = [
+  ['Brightwave', 344, 124],
+  ['Chemist', 521, 211],
+  ['Provisions', 519, 151],
+];
 const AREAS = [
   ['THE HEIGHTS', 9, 0],
   ['THE AVENUE', 7, 2],
@@ -316,6 +358,7 @@ const SPOTS = [
   ['Clothes & Barber', 10, 3],
   ['Flat to rent', 8, 1],
   ['Petrol', 11, 3],
+  ['Petrol', 2, 4],
   ['Tyres & Repairs', 12, 3],
   ['Linden Park', 10, 1],
   ['Factory', 8, 4],

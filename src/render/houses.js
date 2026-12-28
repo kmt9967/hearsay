@@ -1,10 +1,15 @@
 // The architecture of Saltmarrow. Each building gets a style from its district and its number: walls with real openings, sunk
 // windows with frames and sills, doors, shop fronts, cornices and roofs. `far` builds the same house from a tenth of the faces.
+import { shopHours, spill } from './spill.js';
 import { LABEL } from './lettering.js';
-import { BUILDINGS, NX, NZ, PITCH, PLACES, ROAD, blockRect } from '../core/city.js';
+import { BUILDINGS, NX, NZ, PITCH, PLACES, ROAD, blockRect, VENUES } from '../core/city.js';
+import { HALL, HALLS } from '../core/halls.js';
 import { garageAt } from './uptown.js';
-import { extras, parkingAt } from './eastside.js';
+import { extras } from './eastside.js';
+import { carPark } from './carpark.js';
 import { FRONT } from './rooms.js';
+import { bayAt, crossAt, crownAt, gableAt, roofKind, shapeOf, turretAt } from './shapes.js';
+import { boarded, holes } from './sites.js';
 import { Rng } from '../core/rng.js';
 import { blend, shade } from './mesh.js';
 
@@ -386,11 +391,28 @@ export class Side {
       m = this.m;
     m.quad(P(u0, y0, 0), P(u0, y0, -d), P(u0, y1, -d), P(u0, y1, 0), mat, shade(tint, .8));
     m.quad(P(u1, y0, -d), P(u1, y0, 0), P(u1, y1, 0), P(u1, y1, -d), mat, shade(tint, .8));
-    m.quad(P(u0, y1, -d), P(u0, y1, 0), P(u1, y1, 0), P(u1, y1, -d), mat, shade(tint, .55));
-    m.quad(P(u0, y0, 0), P(u1, y0, 0), P(u1, y0, -d), P(u0, y0, -d), mat, shade(tint, .9));
+    m.quad(P(u0, y1, 0), P(u0, y1, -d), P(u1, y1, -d), P(u1, y1, 0), mat, shade(tint, .55));
+    /* the underside: it faced up, and you saw the sky through the wall above every window */ m.quad(
+      P(u0, y0, 0),
+      P(u1, y0, 0),
+      P(u1, y0, -d),
+      P(u0, y0, -d),
+      mat,
+      shade(tint, .9),
+    );
   }
-  pane(u0, y0, u1, y1, o, kind, seed) {
-    this.g.quad(this.at(u0, y0, o), this.at(u1, y0, o), this.at(u1, y1, o), this.at(u0, y1, o), this.nx, this.nz, kind, seed);
+  pane(u0, y0, u1, y1, o, kind, seed, hours) {
+    this.g.quad(
+      this.at(u0, y0, o),
+      this.at(u1, y0, o),
+      this.at(u1, y1, o),
+      this.at(u0, y1, o),
+      this.nx,
+      this.nz,
+      kind,
+      seed,
+      hours,
+    );
   }
 }
 
@@ -401,6 +423,11 @@ function windowAt(f, u, y, w, h, s, rng, far, street) {
     d = .2,
     seed = rng.next(),
     paint = s.paint;
+  if (s.derelict) {
+    if (!far) f.reveal(a, y, b, t, d, s.wall, s.tint);
+    boarded(f, a, y, b, t, rng, far);
+    return;
+  }
   if (far) {
     f.flat(a - .1, y - .1, b + .1, t + .14, 'paint', s.trim, .03);
     f.pane(a, y, b, t, .05, 0, seed);
@@ -455,6 +482,67 @@ function windowAt(f, u, y, w, h, s, rng, far, street) {
   }
 }
 
+/** What you see past the street door of a building with no room to visit (core/halls.js): boards to the height of a chair's back,
+ *  paper above, a glazed door at the end with whoever is still up behind it, hooks, a bench, and the passage off to one side. */
+const PAPER = { council: '#b9a27a', manor: '#7f5a62', chapel: '#d6cfbd', works: '#a9ad9c', customs: '#8fa0a8' };
+function hallBehind(f, u, y, paint, id, seed) {
+  const m = f.m,
+    P = (a, b, c) => f.at(a, b, c),
+    a = u - HALL.w,
+    b = u + HALL.w,
+    t = y + 2.39,
+    D = HALL.d,
+    H = y + HALL.high,
+    wall = PAPER[id] ?? '#c9bda4',
+    wood = shade(paint, .8),
+    dado = y + 1;
+  const left = (x, y0, y1, d0, d1, mat, c) => m.quad(P(x, y0, -d0), P(x, y0, -d1), P(x, y1, -d1), P(x, y1, -d0), mat, c),
+    right = (x, y0, y1, d0, d1, mat, c) => m.quad(P(x, y0, -d1), P(x, y0, -d0), P(x, y1, -d0), P(x, y1, -d1), mat, c);
+  const floor = (x0, x1, d0, d1, c) => m.quad(P(x0, y, -d0), P(x1, y, -d0), P(x1, y, -d1), P(x0, y, -d1), 'planks', c),
+    ceiling = (x0, x1, h, d0, d1) => m.quad(P(x0, h, -d0), P(x0, h, -d1), P(x1, h, -d1), P(x1, h, -d0), 'paint', '#cfc8b8');
+  floor(a, b, .28, D, '#8a6a4c');
+  ceiling(a, b, t, .28, D);
+  left(a, y, dado, .28, D, 'planks', wood);
+  left(a, dado, t, .28, D, 'paint', wall);
+  for (const [d0, d1] of [
+    [.28, HALL.from],
+    [HALL.to, D],
+  ]) {
+    right(b, y, dado, d0, d1, 'planks', wood);
+    right(b, dado, t, d0, d1, 'paint', wall);
+  }
+  right(b, H, t, HALL.from, HALL.to, 'paint', wall);
+  floor(b, b + HALL.run, HALL.from, HALL.to, '#7a5c42');
+  ceiling(b, b + HALL.run, H, HALL.from, HALL.to);
+  f.flat(b, y, b + HALL.run, dado, 'planks', wood, -HALL.to);
+  f.flat(b, dado, b + HALL.run, H, 'paint', shade(wall, .85), -HALL.to);
+  right(b + HALL.run, y, H, HALL.from, HALL.to, 'paint', shade(wall, .6));
+  f.flat(a, y, b, dado, 'planks', wood, -D);
+  f.flat(a, dado, b, t, 'paint', wall, -D);
+  f.block(u - .5, y, u + .5, y + 2.12, -D, -D + .03, 'paint', shade(paint, 1.5), false);
+  f.block(u - .43, y, u + .43, y + 2.05, -D + .03, -D + .06, 'paint', wood, false);
+  f.pane(u - .31, y + 1.05, u + .31, y + 1.92, -D + .066, 0, seed);
+  f.flat(u - .012, y + 1.05, u + .012, y + 1.92, 'paint', wood, -D + .075);
+  f.block(u + .33, y + .98, u + .38, y + 1.1, -D + .06, -D + .11, 'iron', '#c9a050');
+  for (let k = 0; k < 4; k++)
+    m.quad(
+      P(a + .02, y + 1.62, -.62 - k * .24),
+      P(a + .02, y + 1.62, -.68 - k * .24),
+      P(a + .1, y + 1.7, -.68 - k * .24),
+      P(a + .1, y + 1.7, -.62 - k * .24),
+      'iron',
+      '#8a7038',
+    ); /* coat hooks */
+  m.quad(
+    P(a + .01, y + 1.56, -.5),
+    P(a + .01, y + 1.56, -1.5),
+    P(a + .01, y + 1.68, -1.5),
+    P(a + .01, y + 1.68, -.5),
+    'planks',
+    shade(wood, .7),
+  );
+  f.block(u - .5, y, u + .5, y + .015, -1.1, -.45, 'plaster', '#5a4636'); /* and a mat */
+}
 function doorAt(f, u, w, h, y, s, rng, far, grand) {
   const a = u - w / 2,
     b = u + w / 2,
@@ -495,20 +583,29 @@ function doorAt(f, u, w, h, y, s, rng, far, grand) {
 }
 
 /** A shop front: a low stall, tall glass between slim posts, a board for the name and a cloth awning. */
-function shopAt(f, a, b, top, s, rng, far, c, cloth, doorU, name = -1) {
+/** What stands in the window, by the name on the board (render/lettering.js SHOPS): 0 jars, 1 bread, 2 clothes, 3 books, 4 vegetables, 5 clocks and wireless sets, 6 fish on hooks, 7 boots, 8 wheels, 9 pictures, 10 meat. */
+const TRADE = [8, 1, 2, 0, 3, 5, 2, 10, 4, 7, 1, 5, 0, 3, 2, 0, 0, 5, 8, 6, 2, 9, 4, 4];
+/** The shops with a name in the story or a room behind the door. The rest of these keep jars and bottles, as a bar, a clinic and a chemist would. */
+const OWN = { tailor: 2, outfit: 2, cafe: 1, diner: 1, press: 3, garage: 8, grocer: 4, catch: 6, electric: 5, market: 4 };
+const trade = (name, id) =>
+  1 + (id in OWN ? OWN[id] : Math.abs(name) === 103 ? 8 : name >= 100 || name < 0 ? 0 : TRADE[name % TRADE.length]) / 100;
+function shopAt(f, a, b, top, s, rng, far, c, cloth, doorU, name = -1, id = '') {
+  const spot = f.at((a + b) / 2, 0, .1),
+    hours = shopHours(id, spot[0], spot[2]);
+  if (far) spill(spot[0], spot[2], f.nx, f.nz, '#ffbe78', .95, 5.2, (b - a) / 2 - .4, hours);
   const t = top - .75,
     lo = .62,
     seed = rng.next(),
     n = Math.max(1, Math.round((b - a) / 1.9)),
     wide = (b - a) / n;
   if (far) {
-    f.pane(a, lo, b, t, .04, 1, seed);
+    f.pane(a, lo, b, t, .04, trade(name, id), seed, hours);
     f.flat(a, .12, b, lo, 'paint', c, .04);
     f.flat(a - .1, t, b + .1, top, 'paint', c, .06);
   } else {
     f.reveal(a, .14, b, t, .3, 'paint', c);
     f.block(a, .14, b, lo, -.3, -.12, 'paint', c, false);
-    f.pane(a, lo, b, t, -.24, 1, seed);
+    f.pane(a, lo, b, t, -.24, trade(name, id), seed, hours);
     for (let k = 0; k < n; k++) {
       const p = a + wide * k;
       f.block(p + .14, .22, p + wide - .14, lo - .08, -.12, -.09, 'paint', shade(c, 1.35));
@@ -587,12 +684,16 @@ function wallOf(f, h, s, rng, far, o) {
     W = f.w,
     wm = s.wall,
     [ww0, wh, step] = WIN[s.win],
-    cols = Math.max(1, Math.floor((W - 1) / step)),
+    many = Math.max(1, Math.floor((W - 1) / step)),
+    cols =
+      main && street && many % 2 === 0
+        ? many - 1
+        : many /* the door in the middle, where people go in: with an even number it was half a window along, and they walked into the wall beside it */,
     gap = W / cols,
     ww = Math.min(ww0, gap - .7);
   // Which columns hold an opening. Alley walls have few, and a wall without any is one clean face.
   const open = (r, c) => street || (s.win !== 'works' && (c * 7 + r * 3 + s.seed) % 4 === 0 && W > 5),
-    doorCol = street && !shop && !o.noDoor ? Math.floor(cols / 2) : -1;
+    doorCol = street && !shop && !o.noDoor && !o.rollers ? Math.floor(cols / 2) : -1;
   const strip = (y0, y1, spans) => {
     let u = 0;
     for (const [a, b, lo, hi] of spans) {
@@ -603,8 +704,14 @@ function wallOf(f, h, s, rng, far, o) {
     }
     f.flat(u, y0, W, y1, wm, s.tint);
   };
-  if (far) f.flat(0, 0, W, h, wm, shade(s.tint, .97));
-  if (shop && street) {
+  if (far) f.flat(0, o.upper ? ground : 0, W, h, wm, shade(s.tint, .97));
+  const bays = new Set();
+  if (o.bays && street && W > 5 && floors > 2)
+    for (let c = 0; c < cols; c++)
+      if (cols < 3 ? c === s.seed % cols : cols < 6 ? c === (s.seed % 2 ? 0 : cols - 1) : c % 3 === 1) bays.add(c);
+  if (o.upper) {
+    /* floors that step back: nothing at street level */
+  } else if (shop && street) {
     const a = .7,
       b = W - .7,
       mid = W / 2,
@@ -631,32 +738,44 @@ function wallOf(f, h, s, rng, far, o) {
         o.paint,
         rng.chance(main ? 1 : .6) ? o.cloth : null,
         two ? undefined : (p + q) / 2,
-        o.name < 0 ? -1 : o.name >= 100 ? o.name : o.name + n * 11,
+        o.name < 0 ? -1 : o.name >= 100 ? (n ? -o.name : o.name) : o.name + n * 11,
+        o.id,
       ); // two windows, two shops
     if (two) doorAt(f, mid, 1.5, 2.81, .14, s, rng, far, { door: shade(o.paint, .8), open: o.enter && !far });
   } else {
     const raise = street && s.base === 'stone' ? .48 : .14,
       spans = [];
-    for (let c = 0; c < cols; c++) {
-      if (!open(0, c)) continue;
-      let u = gap * (c + .5);
-      if (o.enter && c !== doorCol && Math.abs(u - W / 2) < ww / 2 + 1.1) continue; // a room's door is in the middle: no window over it
-      if (o.enter && c === doorCol) {
-        u = W / 2;
-        spans.push([u - .75, u + .75, .14, 2.95]);
-        doorAt(f, u, 1.5, 2.81, .14, s, rng, far, { door: o.paint, open: !far });
-      } else if (c === doorCol) {
-        const dw = main ? 1.7 : 1.1,
-          dh = main ? 2.85 : 2.6;
-        spans.push([u - dw / 2, u + dw / 2, raise, raise + dh]);
-        doorAt(f, u, dw, dh, raise, s, rng, far, main ? { door: o.paint } : null);
-      } else {
-        const wy = 1.15,
-          hh = Math.min(wh, ground - wy - .55);
-        spans.push([u - ww / 2, u + ww / 2, wy, wy + hh]);
-        windowAt(f, u, wy, ww, hh, s, rng, far, street);
+    if (o.rollers) {
+      const u = (W / o.rollers) * Math.floor(o.rollers / 2);
+      spans.push([u - .5, u + .5, .14, 2.54]);
+      doorAt(f, u, 1, 2.4, .14, s, rng, far, null);
+    } /* between the roller doors, which take the rest of the wall */
+    else
+      for (let c = 0; c < cols; c++) {
+        if (!open(0, c)) continue;
+        let u = gap * (c + .5);
+        if ((o.enter || o.hall) && c !== doorCol && Math.abs(u - W / 2) < ww / 2 + 1.1) continue; // a room's door is in the middle: no window over it
+        if (o.enter && c === doorCol) {
+          u = W / 2;
+          spans.push([u - .75, u + .75, .14, 2.95]);
+          doorAt(f, u, 1.5, 2.81, .14, s, rng, far, { door: o.paint, open: !far });
+        } else if (o.hall && c === doorCol) {
+          u = W / 2;
+          spans.push([u - .75, u + .75, .14, 2.95]);
+          doorAt(f, u, 1.5, 2.81, .14, s, rng, far, { door: o.paint, open: !far });
+          if (!far) hallBehind(f, u, .14, o.paint, o.id, rng.next());
+        } else if (c === doorCol) {
+          const dw = main ? 1.7 : 1.1,
+            dh = main ? 2.85 : 2.6;
+          spans.push([u - dw / 2, u + dw / 2, raise, raise + dh]);
+          doorAt(f, u, dw, dh, raise, s, rng, far, main ? { door: o.paint } : o.home && !far ? { open: true } : null);
+        } else {
+          const wy = 1.15,
+            hh = Math.min(wh, ground - wy - .55);
+          spans.push([u - ww / 2, u + ww / 2, wy, wy + hh]);
+          windowAt(f, u, wy, ww, hh, s, rng, far, street);
+        }
       }
-    }
     if (!far && street && rng.chance(o.posters))
       for (let c = 1, n = 0; c < cols && n < 3; c++)
         if (Math.abs(c - .5 - doorCol) > .6 && gap - ww > 1 && rng.chance(.6)) {
@@ -673,7 +792,7 @@ function wallOf(f, h, s, rng, far, o) {
             q = f.at(b, 0)[0];
           return [Math.min(p, q), Math.max(p, q), lo, hi];
         });
-      const cut = doorCol >= 0 ? (o.enter ? W / 2 : gap * (doorCol + .5)) : -9,
+      const cut = doorCol >= 0 ? (o.enter || o.hall ? W / 2 : gap * (doorCol + .5)) : -9,
         dw = main ? 1.05 : .75,
         bm = s.base === 'plaster' ? 'concrete' : s.base; // a plinth
       for (const [p, q] of cut > 0
@@ -692,6 +811,23 @@ function wallOf(f, h, s, rng, far, o) {
       wy = y + .78,
       hh = Math.min(wh, rise - 1.15);
     for (let c = 0; c < cols; c++) {
+      if (bays.has(c)) {
+        if (r === 1)
+          bayAt(
+            Side,
+            f,
+            gap * (c + .5),
+            Math.min(gap - .25, 2.5),
+            ground,
+            floors,
+            rise,
+            h - (s.cornice ? .75 : .5),
+            s,
+            rng,
+            far,
+          );
+        continue;
+      }
       if (!open(r, c)) continue;
       const u = gap * (c + .5);
       spans.push([u - ww / 2, u + ww / 2, wy, wy + hh]);
@@ -701,6 +837,7 @@ function wallOf(f, h, s, rng, far, o) {
     if (!far) strip(y, r === floors - 1 ? h : y + rise, spans);
     if (street && s.cornice > 0 && r === 1) f.block(0, y - .02, W, y + .16, 0, .1, s.trimMat, s.trim, false); // a string course
   }
+  if (o.gable && street) gableAt(f, h, s, s.seed, rng, far);
   if (floors === 1 && !far) f.flat(0, ground, W, h, wm, s.tint);
   if (s.cornice && (street || s.cornice > 1)) {
     // the cornice, with brackets on the grand houses
@@ -710,19 +847,19 @@ function wallOf(f, h, s, rng, far, o) {
       for (let p = .3; p < W; p += .75) f.block(p - .07, h - .55, p + .07, h - .3, 0, .18, s.trimMat, s.trim);
   }
   if (s.quoin && !far && street)
-    for (let q = 0, k = 0; q < h - .8; q += .42, k++) {
-      const w = k % 2 ? .5 : .34;
+    for (let q = o.upper ? ground : 0, k = 0; q < h - .8; q += .42, k++) {
+      /* floors that step back have none below their ledge: they stood in the hotel's lobby */ const w = k % 2 ? .5 : .34;
       f.block(0, q + .02, w, q + .4, 0, .05, 'concrete', s.trim);
       f.block(W - w, q + .02, W, q + .4, 0, .05, 'concrete', s.trim);
     }
-  if (street && !far && !shop) {
+  if (street && !far && !shop && !o.upper) {
     const u = W - .28;
     f.block(u, .3, u + .1, h - .3, .06, .16, 'iron', '#2f3234');
     for (let q = 2; q < h; q += 2.6) f.block(u - .03, q, u + .13, q + .07, .02, .17, 'iron', '#232527');
   }
 }
 
-function flatRoof(m, h, s, rng, far) {
+function flatRoof(m, h, s, rng, far, plain) {
   const { x0, z0, x1, z1 } = h,
     y = h.h,
     W = x1 - x0,
@@ -743,6 +880,7 @@ function flatRoof(m, h, s, rng, far) {
     [x1 - .34, z0 + .34, x1 + .12, z1 - .34],
   ])
     m.box(a, y + p, b, c, y + p + .1, d, 'stone', s.trim);
+  if (plain) return; /* another floor stands on it */
   if (!far) {
     const a = rng.range(x0 + 1, Math.max(x0 + 1.1, x1 - 4)),
       b = rng.range(z0 + 1, z1 - 3.5);
@@ -789,7 +927,7 @@ function roofOf(m, g, h, s, rng, far) {
   if (s.roof === 'flat') return flatRoof(m, h, s, rng, far);
   // Worked out along the ridge (l) and across it (q), then turned to match the house.
   const { x0, z0, x1, z1 } = h,
-    along = s.ridge === 'z' ? false : x1 - x0 > z1 - z0,
+    along = s.ridge ? s.ridge === 'x' : x1 - x0 > z1 - z0,
     len = along ? x1 - x0 : z1 - z0,
     span = along ? z1 - z0 : x1 - x0,
     cx = (x0 + x1) / 2,
@@ -908,11 +1046,13 @@ export const cellOf = (x, z) => [
   Math.max(0, Math.min(NZ - 1, Math.floor((z - ROAD / 2) / PITCH))),
 ];
 
+/** The houses nobody can see past or through, each to the height its walls stand at without a step: what hides the town behind them (hidden.js). Filled as the town is built. */
+export const SCREENS = new Map();
 /** Builds one house into a surface mesh and a pane mesh. The same number gives the same house near and far. */
 export function house(k, m, g, far) {
   const h = BUILDINGS[k];
   if (h.kind === 'garage') return garageAt(m, h, far);
-  if (h.kind === 'parking') return parkingAt(m, h, far);
+  if (h.kind === 'parking') return carPark(m, far);
   const rng = new Rng((h.seed ?? k) * 31 + 7),
     [i, j] = cellOf((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2),
     r = blockRect(i, j),
@@ -947,8 +1087,21 @@ export function house(k, m, g, far) {
   s.tank = (h.district === 'works' && rng.chance(.6)) || rng.chance(base.tank ?? 0);
   s.hasBalcony = rng.chance(base.balcony ?? 0);
   if (h.kind === 'townhouse') s.tint = shade(base.tints[h.tone % base.tints.length], rng.range(.92, 1.04));
-  const shop =
-      h.kind === 'kiosk' || h.kind === 'showroom' || base.shop === 1
+  const top = roofKind(h);
+  if (top !== 'gable') {
+    s.ridge = h.front === 'n' || h.front === 's' ? 'x' : 'z';
+    s.hip = top === 'hip';
+    s.dormers = false;
+  }
+  if (h.derelict) {
+    s.derelict = true;
+    s.tint = shade(s.tint, .74);
+    s.roofTint = '#8a5a42';
+    s.hip = false;
+  }
+  const part = !!VENUES[h.venue]?.deep,
+    shop =
+      part || h.kind === 'kiosk' || h.kind === 'showroom' || base.shop === 1
         ? true
         : h.kind
           ? false
@@ -968,20 +1121,35 @@ export function house(k, m, g, far) {
     [x1, z1, 0, -1, z1 - z0, near(x1, r.x1 - 2), 'e'],
     [x0, z0, 0, 1, z1 - z0, near(x0, r.x0 + 2), 'w'],
   ];
-  for (const [x, z, ux, uz, w, street, name] of sides)
-    wallOf(new Side(m, g, x, z, ux, uz, w), h.h, s, rng, far, {
-      street,
+  const shape = shapeOf(
+      h,
+      s,
       floors,
+      sides.filter((q) => q[5]).map((q) => q[6]),
+    ),
+    up = shape.tiers?.reduce((a, b) => a + b, 0) ?? 0,
+    low = floors - up,
+    body = up ? { ...h, h: ground + (low - 1) * rise } : h;
+  if (!h.home && !h.derelict) SCREENS.set(k, { x0, x1, z0, z1, h: body.h });
+  for (const [x, z, ux, uz, w, street, name] of sides)
+    wallOf(new Side(m, g, x, z, ux, uz, w), body.h, s, rng, far, {
+      street,
+      floors: low,
+      bays: shape.bays,
+      gable: shape.gable && name === (h.front ?? (sides.find((q) => q[5]) ?? [])[6]),
       ground,
       rise,
       paint,
       cloth,
-      shop: shop && (name === 's' || name === 'n'),
+      shop: shop && (part ? name === h.front : name === 's' || name === 'n'),
       main: !!place && place.door === name,
+      hall: !!HALLS[h.place] && place.door === name,
+      home: !!h.home,
       enter: !!h.hollow && (h.venue ? h.front : place.door) === name,
       id: h.place ?? h.venue,
       name: place || h.venue ? -1 : (k * 7 + (name === 'n' ? 5 : 0)) % 24,
       posters: { terraces: .3, market: .35, works: .55, docks: .5 }[h.district] ?? 0,
+      rollers: name === h.front ? s.rollers : 0,
       noDoor: h.kind === 'detached' && name !== h.front,
       ...(h.kind === 'detached' || (h.kind && name === h.front) ? { street: true } : {}),
       ...(h.kind === 'showroom' ? { name: 103 } : {}),
@@ -995,6 +1163,67 @@ export function house(k, m, g, far) {
               ? near(z1, r.z1 - 2) && LABEL.column(i + 1)
               : near(z0, r.z0 + 2) && LABEL.column(i)),
     });
-  roofOf(m, g, h, s, rng, far);
-  if (EASTSTYLE[h.kind]) extras(m, g, h, s, rng, far, { floors, ground, rise });
+  let roof = body;
+  if (up) {
+    // the floors that step back, each on the roof of the one below
+    flatRoof(m, body, s, rng, far, true);
+    let y = body.h;
+    for (const [n, count] of shape.tiers.entries()) {
+      const i = shape.inset,
+        t = { ...roof, x0: roof.x0 + i, x1: roof.x1 - i, z0: roof.z0 + i, z1: roof.z1 - i, h: y + count * rise },
+        last = n === shape.tiers.length - 1;
+      for (const [x, z, ux, uz, w] of [
+        [t.x0, t.z1, 1, 0, t.x1 - t.x0],
+        [t.x1, t.z0, -1, 0, t.x1 - t.x0],
+        [t.x1, t.z1, 0, -1, t.z1 - t.z0],
+        [t.x0, t.z0, 0, 1, t.z1 - t.z0],
+      ])
+        wallOf(new Side(m, g, x, z, ux, uz, w), t.h, s, rng, far, {
+          street: true,
+          upper: true,
+          floors: count + 1,
+          ground: y,
+          rise,
+        });
+      flatRoof(m, t, last ? s : { ...s, tank: false }, rng, far, !last || shape.crown);
+      roof = t;
+      y = t.h;
+    }
+  } else if (shape.crown && s.roof === 'flat') flatRoof(m, h, s, rng, far, true);
+  else roofOf(m, g, h, s, rng, far);
+  if (top === 'cross') {
+    const q = sides.find((o) => o[6] === h.front);
+    crossAt(new Side(m, g, q[0], q[1], q[2], q[3], q[4]), h, s, rng, far);
+  }
+  if (h.derelict) holes(m, h, rng, far);
+  if (shape.crown) crownAt(m, roof, roof.h, s, s.seed, far);
+  if (shape.turret && floors > 1) {
+    const on = Object.fromEntries(sides.map((q) => [q[6], q[5]])),
+      v = h.kind === 'detached' ? h.front : on.s ? 's' : 'n',
+      u = h.kind === 'detached' ? (h.drive?.x0 < x0 ? 'e' : 'w') : on.e ? 'e' : 'w';
+    turretAt(
+      Side,
+      m,
+      g,
+      u === 'e' ? x1 : x0,
+      v === 's' ? z1 : z0,
+      u === 'e' ? 1 : -1,
+      v === 's' ? 1 : -1,
+      ground,
+      floors,
+      rise,
+      h.h,
+      s,
+      rng,
+      far,
+    );
+  }
+  if (EASTSTYLE[h.kind])
+    extras(m, g, body, shape.crown ? { ...s, roofkit: false } : s, rng, far, {
+      floors: low,
+      ground,
+      rise,
+      roof,
+      bays: shape.bays,
+    });
 }

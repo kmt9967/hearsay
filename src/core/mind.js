@@ -11,6 +11,8 @@ import { startle } from './walkers.js';
 
 export const COATS = ['grey', 'red', 'navy', 'mustard', 'green'];
 export const PAINTS = ['white', 'teal', 'orange', 'black', 'cream', 'plum'];
+/** What you can be seen doing from a car: then it is the car that people describe. For anything else they describe you, and remember the car as well (`ride`). */
+export const WHEEL = ['knock', 'smuggle', 'fled', 'smash', 'redlight', 'kerb', 'splash'];
 export const NAMES = ['player', ...SUSPECTS];
 
 export const KINDS = {
@@ -23,6 +25,9 @@ export const KINDS = {
   smash: { sev: 1, good: false, text: 'smashed into another car, driving like a fool' },
   redlight: { sev: 1, good: false, text: 'drove straight through a red light' },
   kerb: { sev: 1, good: false, text: 'drove into the street furniture and kept going' },
+  splash: { sev: 1, good: false, text: 'drove through a puddle and soaked somebody' },
+  trespass: { sev: 2, good: false, text: "walked into somebody's house without being asked" },
+  shoplift: { sev: 1, good: false, text: 'walked out of a shop without paying' },
   lie: { sev: 2, good: false, text: 'is spreading lies about decent people' },
   delivery: { sev: 1, good: true, text: 'is doing honest delivery work' },
   kindness: { sev: 2, good: true, text: 'went out of their way to help' },
@@ -62,7 +67,9 @@ export function normal(w) {
 export function pointsAtPlayer(belief, look) {
   if (belief.who === 'player') return 1;
   if (belief.paint) return look.paint === belief.paint ? 0.8 : 0;
+  if (belief.ride && look.paint) return look.paint === belief.ride ? 0.8 : 0; // they saw you drive off in it
   if (look.paint || belief.coat !== look.coat) return 0;
+  if (belief.ride) return 0.5; // and out of it, they are less sure of you
   return belief.hat === undefined || belief.hat === (look.hat ?? null) ? 0.8 : 0.5; // the right coat, but they remember a hat you are not wearing (or none, and you have one)
 }
 
@@ -81,7 +88,9 @@ export function opinion(state, id) {
 /** Something happens in the street. Everyone who could see it forms their own version. */
 export function witness(game, kind, at, extra = {}) {
   const s = game.state,
-    k = KINDS[kind];
+    k = KINDS[kind],
+    car = game.look().paint ?? null,
+    wheel = WHEEL.includes(kind);
   const fact = {
     id: `f${s.nextFact++}`,
     kind,
@@ -90,12 +99,14 @@ export function witness(game, kind, at, extra = {}) {
     z: at.z,
     coat: s.player.coat,
     hat: s.player.hat ?? null,
-    paint: game.look().paint ?? null,
+    paint: wheel ? car : null,
+    ...(car && !wheel ? { ride: car } : {}),
     ...extra,
   };
   s.facts[fact.id] = fact;
   const seenBy = [],
-    { view } = game.weather();
+    { view } = game.weather(),
+    hid = !car && s.t - (s.player.shade ?? -9) < 1.5; /* under an umbrella (puddles.js): a coat, and no face */
   for (const p of CAST) {
     const n = s.npcs[p.id];
     if (n.inside || n.riding) continue;
@@ -112,10 +123,11 @@ export function witness(game, kind, at, extra = {}) {
       t: s.t,
       src: 'saw',
       hops: 0,
-      who: (close && !fact.paint) || k.good || d < 4 ? 'player' : null,
+      who: k.good || (hid ? d < 2.5 : (close && !car) || d < 4) ? 'player' : null,
       coat: fact.paint ? null : fact.coat,
       hat: fact.paint ? undefined : fact.hat,
       paint: fact.paint,
+      ...(fact.ride ? { ride: fact.ride } : {}),
     };
     seenBy.push(p.id);
     if (!k.good && k.sev >= 2) n.alarm = 4;

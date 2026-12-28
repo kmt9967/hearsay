@@ -2,7 +2,7 @@
 // you see is what the traffic obeys. Each light stands on the kerb before its stop line, with a head on the post and another
 // on an arm over the lane; the lit lamps are glowing points that change with the game clock.
 import * as THREE from 'three';
-import { SIGNS, DIR, STOP_LINE, CROSS, arms, centre, control, rule, light } from '../core/roads.js';
+import { SIGNS, WALKS, DIR, STOP_LINE, CROSS, arms, centre, control, rule, light, walkSign } from '../core/roads.js';
 
 const DARK = '#1c1e1c',
   POST = '#3a3d3a',
@@ -32,6 +32,35 @@ export function junction(m, i, j, far) {
   for (const s of SIGNS)
     if (s.i === i && s.j === j)
       m.hold('post', s.x, s.z, 0, () => (s.kind === 'light' ? signal(m, s, far) : stop(m, s, far)), true);
+  for (const w of WALKS)
+    if (w.i === i && w.j === j) {
+      if (w.own)
+        m.hold(
+          'post',
+          w.x,
+          w.z,
+          0,
+          () =>
+            m.turned(
+              w.x,
+              w.z,
+              [
+                [.09, 0],
+                [.07, .2],
+                [.05, .25],
+                [.045, 2.9],
+                [.06, 2.94],
+                [0, 2.99],
+              ],
+              'iron',
+              POST,
+              far ? 5 : 8,
+              .14,
+            ),
+          true,
+        );
+      if (!far) walkHead(m, w);
+    }
   if (far || !control(i, j)) return;
   const { x, z } = centre(i, j),
     a = arms(i, j),
@@ -109,6 +138,23 @@ function signal(m, s, far) {
   head(ox, oz, 4.43, .95);
   m.bar([ox, 5.4, oz], [ox, 5.75, oz], .03, 'iron', POST);
   head(s.x + fx * .1, s.z + fz * .1, 2.3, .9);
+}
+
+/** The sign for people on foot: a dark box held out over the kerb, a hood over each word, and the button lower down. */
+const FACE = { out: .3, thick: .09, half: .29, low: 2.2, high: 2.84 };
+function walkHead(m, w) {
+  const fx = Math.sin(w.a),
+    fz = Math.cos(w.a),
+    box = (o0, o1, y0, y1, h, tint) => {
+      const X = [w.x + fx * o0 - fz * h, w.x + fx * o1 + fz * h].sort((p, q) => p - q),
+        Z = [w.z + fz * o0 - fx * h, w.z + fz * o1 + fx * h].sort((p, q) => p - q);
+      m.box(X[0], y0, Z[0], X[1], y1, Z[1], 'paint', tint, '');
+    };
+  box(FACE.out - FACE.thick, FACE.out + FACE.thick, FACE.low, FACE.high, FACE.half, DARK);
+  for (const y of [FACE.high - .02, 2.41]) box(FACE.out + FACE.thick, FACE.out + FACE.thick + .1, y, y + .02, FACE.half, DARK);
+  for (const y of [2.32, 2.72]) box(0, FACE.out - FACE.thick, y, y + .04, .02, POST);
+  box(.05, .13, 1.2, 1.4, .06, '#d8b13a');
+  box(.13, .145, 1.26, 1.32, .025, '#e8e4da');
 }
 
 function stop(m, s, far) {
@@ -208,6 +254,52 @@ export class Signals {
       green: [lit('#2cff78', 2.2), lit('#0b3018', 1)],
     };
     this.was = [];
+    this.signs(scene);
+  }
+  /** The words on the signs for people on foot: one picture, an upper part and a lower one, each lit or dark by itself. */
+  signs(scene) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 288;
+    const x = c.getContext('2d');
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, 256, 288);
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = '800 92px "Arial Narrow", Arial, sans-serif';
+    x.fillStyle = '#ff5a34';
+    x.fillText("DON'T", 128, 50, 236);
+    x.fillText('WALK', 128, 142, 236);
+    x.fillStyle = '#d8ffe8';
+    x.fillText('WALK', 128, 242, 236);
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    const mat = new THREE.MeshBasicMaterial({ map, toneMapped: false }),
+      o = new THREE.Object3D(),
+      W = FACE.half * 2 - .04;
+    this.words = [
+      [2.62, .4, 1 / 3, 1],
+      [2.31, .2, 0, 1 / 3],
+    ].map(([y, h, v0, v1]) => {
+      const g = new THREE.PlaneGeometry(W, h),
+        uv = g.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) ? v1 : v0);
+      const mesh = new THREE.InstancedMesh(g, mat, WALKS.length);
+      mesh.frustumCulled = false;
+      WALKS.forEach((w, k) => {
+        const out = FACE.out + FACE.thick + .004;
+        o.position.set(w.x + Math.sin(w.a) * out, y, w.z + Math.cos(w.a) * out);
+        o.rotation.set(0, w.a, 0);
+        o.updateMatrix();
+        mesh.setMatrixAt(k, o.matrix);
+        mesh.setColorAt(k, (this.dark ??= new THREE.Color(.07, .07, .07)));
+      });
+      scene.add(mesh);
+      return mesh;
+    });
+    this.bright = new THREE.Color(1.8, 1.8, 1.8);
+    this.said = [];
   }
   update(game) {
     const t = game.state.t;
@@ -222,5 +314,16 @@ export class Signals {
       changed = true;
     });
     if (changed) this.mesh.instanceColor.needsUpdate = true;
+    let turned = false;
+    WALKS.forEach((w, k) => {
+      const says = walkSign(w.i, w.j, w.arm, t),
+        now = says === 'walk' ? 2 : says === 'wait' || t % 1 < .55 ? 1 : 0;
+      if (this.said[k] === now) return;
+      this.said[k] = now;
+      this.words[0].setColorAt(k, now === 1 ? this.bright : this.dark);
+      this.words[1].setColorAt(k, now === 2 ? this.bright : this.dark);
+      turned = true;
+    });
+    if (turned) for (const m of this.words) m.instanceColor.needsUpdate = true;
   }
 }

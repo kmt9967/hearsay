@@ -1,6 +1,8 @@
 // The painted names over the doors, chimney smoke, gulls and rain.
+import { banks } from './banks.js';
 import * as THREE from 'three';
 import { BUILDINGS, PLACES, SHORE, VENUES, WIDTH } from '../core/city.js';
+import { TOP, X0, X1, Z0, Z1 } from '../core/decks.js';
 import { radial } from './materials.js';
 
 /** The painted names over the doors, all on one picture. */
@@ -103,10 +105,10 @@ export function life(scene, rng) {
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uT: time, uTint: tint, uMap: { value: radial() } },
-      vertexShader: `attribute float aSeed; uniform float uT; varying float vA;
+      uniforms: { uT: time, uTint: tint, uMap: { value: radial() }, fogBank: { value: banks } },
+      vertexShader: `attribute float aSeed; uniform float uT; uniform vec4 fogBank; varying float vA;
       void main() { float k = fract(aSeed + uT * .055); vec3 p = position + vec3(k * 6. + sin(k * 9. + position.x) * .6 + sin(aSeed * 40.) * k, k * 8. + cos(aSeed * 57.) * k * .8, -k * 2.); vA = (1. - k) * min(1., k * 6.) * .3;
-        vec4 e = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * e; gl_PointSize = (1.6 + k * 6.) * 620. / max(1., -e.z); }`,
+        vec4 e = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * e; gl_PointSize = (1.6 + k * 6.) * 620. / max(1., -e.z); vA *= mix(1., smoothstep(90., 15., -e.z), fogBank.w); }` /* smoke is lost in fog like anything else */,
       fragmentShader:
         'uniform sampler2D uMap; uniform vec3 uTint; varying float vA; void main() { gl_FragColor = vec4(uTint, texture2D(uMap, gl_PointCoord).r * vA); }',
     }),
@@ -222,7 +224,8 @@ export function rainfall(scene) {
       transparent: true,
       depthWrite: false,
       vertexShader: `attribute float aEnd; uniform float uT; uniform vec3 uEye; varying float vA;
-      void main() { vec3 p = position; p.y -= uT * 21.; p.x -= uT * 2.5; p -= uEye; p = mod(p, vec3(32., 18., 32.)) - vec3(16., 9., 16.); vA = (1. - length(p.xz) / 16.) * (1. - aEnd * .55); p += uEye; p.y += aEnd * .62; p.x += aEnd * .07;
+      void main() { vec3 p = position; p.y -= uT * 21.; p.x -= uT * 2.5; p -= uEye; p = mod(p, vec3(32., 18., 32.)) - vec3(16., 9., 16.); vA = (1. - length(p.xz) / 16.) * (1. - aEnd * .55); p += uEye; if (p.x > ${X0.toFixed(1)} && p.x < ${X1.toFixed(1)} && p.z > ${Z0.toFixed(1)} && p.z < ${Z1.toFixed(1)} && p.y < ${TOP.toFixed(1)}) vA = 0.;      /* none under the decks of the car park */
+        p.y += aEnd * .62; p.x += aEnd * .07;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
       fragmentShader:
         'uniform float uA; uniform vec3 uC; varying float vA; void main() { gl_FragColor = vec4(uC, vA * uA * .85); }',

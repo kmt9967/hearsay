@@ -138,7 +138,7 @@ export class Touch {
     if (b) {
       const name = b.dataset.name,
         how = b.dataset.how;
-      b.classList.add('down');
+      b.classList.add('held');
       this.fingers.set(e.pointerId, { kind: 'button', name, how, el: b, t: performance.now() });
       if (how === 'exit') {
         if (this.speed() < 4) this.press('act');
@@ -165,7 +165,7 @@ export class Touch {
     e.preventDefault();
     if (f.kind === 'look') {
       const o = this.app.options;
-      this.input.yaw -= (e.clientX - f.x) * .0062 * o.look;
+      this.input.yaw -= (e.clientX - f.x) * .0062 * o.look * this.input.fine;
       this.input.pitch += (e.clientY - f.y) * .0045 * o.look * (o.invert ? -1 : 1);
       f.x = e.clientX;
       f.y = e.clientY;
@@ -193,7 +193,7 @@ export class Touch {
       this.input.thumb = null;
     }
     if (f.kind === 'button') {
-      f.el.classList.remove('down');
+      f.el.classList.remove('held');
       if (f.how === 'hold') this.input.held[f.name] = false;
       if (f.how === 'exit') {
         this.ring.hidden = true;
@@ -225,7 +225,7 @@ export class Touch {
     this.layout();
     if (!playing && this.fingers.size) {
       for (const f of this.fingers.values()) {
-        f.el?.classList.remove('down');
+        f.el?.classList.remove('held');
         if (f.how === 'hold') this.input.held[f.name] = false;
       }
       this.fingers.clear();

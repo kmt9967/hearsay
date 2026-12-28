@@ -60,6 +60,7 @@ const out = await p.evaluate(
     Object.assign(s.player, { x: v.x, z: v.z - 2.4 });
     await run('near', 1000);
     A.game.act('car:van');
+    for (let k = 0; k < 100 && !(s.player.car && !s.player.board); k++) await new Promise((r) => setTimeout(r, 100));
     await run('drive', secs * 1000);
     return big;
   },

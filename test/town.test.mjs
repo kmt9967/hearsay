@@ -15,10 +15,16 @@ import {
   groundAt,
   OLD_NX,
   PITCH,
+  NX,
+  NZ,
+  ROAD,
+  BLOCK,
 } from '../src/core/city.js';
 import { SOLIDS } from '../src/core/solids.js';
 import { readFileSync } from 'node:fs';
 import { BAKED } from '../src/render/materials.js';
+import { LAMPS } from '../src/render/town.js';
+import sharp from 'sharp';
 
 const STEP = 1 / 30;
 const houses = BUILDINGS.filter((b) => b.kind === 'detached'),
@@ -125,6 +131,8 @@ test('too little money: no sale; driving one off the lot anyway is theft', () =>
   const take = g.actions().find((a) => a.id === 'car:d1');
   assert.ok(take.crime);
   g.act('car:d1');
+  for (let k = 0; k < 400 && s.player.approach; k++) g.update(STEP, {});
+  /* nothing is stolen until you are at the door */ assert.equal(s.player.car, 'd1');
   assert.ok(Object.values(s.facts).some((f) => f.kind === 'theft'));
 });
 
@@ -166,8 +174,13 @@ test('sitting on a street bench, and getting up with a step', () => {
 function ram(v, seed = 2) {
   const g = new Game(seed),
     s = g.state,
-    lamp = SOLIDS.filter((o) => o.kind === 'lamp').find((o) => !inWall({ x: o.x, z: o.z - 8 }, 2.5) && o.z > 20),
-    c = g.car('van');
+    lamp = SOLIDS.filter((o) => o.kind === 'lamp').find(
+      (l) =>
+        !inWall({ x: l.x, z: l.z - 8 }, 2.5) &&
+        l.z > 20 &&
+        !SOLIDS.some((o) => o !== l && Math.abs(o.x - l.x) < 3 && o.z < l.z + .5 && o.z > l.z - 11),
+    ),
+    c = g.car('van'); /* nothing else in the run-up: a railing there turned the van aside */
   s.traffic = [];
   Object.assign(c, { x: lamp.x, z: lamp.z - 7, a: 0, v, u: 0 });
   Object.assign(s.player, { car: 'van', x: c.x, z: c.z, board: null });
@@ -216,7 +229,7 @@ test("Bram's mended car goes back uptown: no crime to drive it, paid on arrival,
     const take = g.actions().find((a) => a.id === `car:${c.id}`);
     assert.ok(take && !take.crime, 'driving the job car is theft');
     g.act(take.id);
-    for (let k = 0; k < 120 && s.player.board; k++) g.update(STEP, {});
+    for (let k = 0; k < 500 && (s.player.approach || s.player.board); k++) g.update(STEP, {});
     g.update(STEP, {});
     assert.equal(s.job.stage, 'deliver');
     c.damage += harm;
@@ -242,4 +255,15 @@ test('the picture of the light was made for this town: remake it with tools/bake
     m = BAKED.w / w;
   assert.equal(h, Math.round((w * BAKED.d) / BAKED.w), `the picture is ${w}x${h}, the wrong shape for the town`);
   assert.ok(m < .52, `${m.toFixed(2)} m a step is too coarse`);
+});
+
+test('every street lamp lights the ground at its own foot, and few streets lie in the dark', async () => {
+  const { data, info } = await sharp('public/assets/light.webp').raw().toBuffer({ resolveWithObject: true }),
+    m = BAKED.w / info.width,
+    lit = (x, z) => data[(Math.floor((z - BAKED.z) / m) * info.width + Math.floor((x - BAKED.x) / m)) * info.channels + 1] / 255;
+  const out = LAMPS.filter(([x, z]) => lit(x, z) < .9);
+  assert.deepEqual(out, [], 'run tools/bake.mjs');
+  let dark = 0;
+  for (let i = 0; i < NX; i++) for (let j = 0; j <= NZ; j++) if (lit(i * PITCH + ROAD + BLOCK / 2, j * PITCH + 6) < .3) dark++;
+  assert.ok(dark < 20, `${dark} of ${NX * (NZ + 1)} streets are dark halfway along`);
 });

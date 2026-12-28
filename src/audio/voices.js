@@ -112,6 +112,10 @@ export class Voices {
   // ---- Speaking ----
   /** Says it, if the director agrees. `at` gives where the voice comes from; without it the voice is right here. Returns a speech or null; `done` settles when it is over. */
   say(id, text, { at = null, rank = CHAT, after = null, gain = 1 } = {}) {
+    if (typeof text !== 'string') {
+      console.error(`nothing for ${id} to say: ${new Error().stack}`);
+      return null;
+    } /* a gap in the words is a fault to be found (the checks fail on it), not a reason to stop the street */
     const line = manner(id, spoken(text));
     if (!/[a-z]/i.test(line)) return null;
     const mine = this.live.find((s) => s.id === id),

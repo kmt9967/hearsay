@@ -76,6 +76,57 @@ for (let j = 0; j <= NZ; j++)
     });
   }
 
+// ---- For people on foot, at the lights. ----
+/** What the sign over the crossing of an arm shows: 'walk' once the cars on that arm have stopped, 'flash' when it is too late to start, 'wait'. */
+export function walkSign(i, j, arm, t) {
+  const k = (((t - i * 5) % CYCLE) + CYCLE) % CYCLE,
+    q = arm % 2 === 0 ? k : (k + 15) % CYCLE;
+  return q >= 15 && q < 22.5 ? 'walk' : q >= 22.5 && q < 29.5 ? 'flash' : 'wait';
+}
+/** The signs themselves, one at each end of every crossing at a junction with lights: on the post of the cars' light, and on a post of its own over the road. They face across it. */
+export const WALKS = [];
+for (let j = 0; j <= NZ; j++)
+  for (let i = 0; i <= NX; i++) {
+    if (control(i, j) !== 'lights') continue;
+    const a = arms(i, j),
+      { x, z } = centre(i, j);
+    DIR.forEach(([dx, dz], arm) => {
+      if (a[arm])
+        for (const side of [-1, 1]) {
+          const back = i === 8 && j === 2 && arm === 2 && side > 0 ? 7.1 : STOP_LINE + .3;
+          WALKS.push({
+            i,
+            j,
+            arm,
+            side,
+            own: side > 0,
+            x: x + dx * back - dz * 3.95 * side,
+            z: z + dz * back + dx * 3.95 * side,
+            a: Math.atan2(dz * side, -dx * side),
+          });
+        }
+    });
+  }
+/** The crossing with lights that the way from a to b goes over, or null. */
+export function lightsOver(a, b) {
+  const mx = (a.x + b.x) / 2,
+    mz = (a.z + b.z) / 2,
+    i = Math.round((mx - 6) / PITCH),
+    j = Math.round((mz - 6) / PITCH);
+  if (control(i, j) !== 'lights') return null;
+  const x = mx - i * PITCH - 6,
+    z = mz - j * PITCH - 6,
+    arm = Math.abs(x) > Math.abs(z) ? (x > 0 ? 0 : 2) : z > 0 ? 1 : 3,
+    along = Math.max(Math.abs(x), Math.abs(z)),
+    off = Math.min(Math.abs(x), Math.abs(z));
+  return along > 3.4 &&
+    along < 9.5 &&
+    off < 2 &&
+    (arm % 2 ? Math.abs(b.x - a.x) > Math.abs(b.z - a.z) : Math.abs(b.z - a.z) > Math.abs(b.x - a.x))
+    ? { i, j, arm }
+    : null;
+}
+
 /** A small hash for traffic's own dice: never the story's random numbers, so traffic cannot change what the town does. */
 export const dice = (a, b, c = 0) => {
   const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;

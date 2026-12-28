@@ -8,6 +8,7 @@ import { dent, handling, HANDLING } from '../src/core/fleet.js';
 import { LOOSE, THINGS, thing } from '../src/core/loose.js';
 import { box, over, stance, trip } from '../src/core/roll.js';
 import { landAt, RIDGE } from '../src/core/land.js';
+import { BOX } from '../src/render/bus.js';
 
 const alone = (kind = 'sedan', at = { x: 160, z: 97.2, a: Math.PI / 2 }) => {
   const g = new Game(5),
@@ -78,8 +79,9 @@ test('a tall car goes over more easily than a low one, and turning in the air ad
   }
 });
 test('each kind is as tall in the rules as its model is, so it lies on its roof and not in the road', () => {
-  const facts = JSON.parse(readFileSync('public/assets/cars/cars.json', 'utf8'));
-  for (const kind of CARS) assert.ok(Math.abs(box({ kind }).top - facts[kind].size[1]) < .02, kind);
+  const facts = { ...JSON.parse(readFileSync('public/assets/cars/cars.json', 'utf8')), bus: { size: BOX } };
+  /* the bus is built by the game itself */ for (const kind of CARS)
+    assert.ok(Math.abs(box({ kind }).top - facts[kind].size[1]) < .02, kind);
 });
 test('an overturned car will not drive, you can get out, and you can heave it back onto its wheels', () => {
   const o = alone();
@@ -90,8 +92,8 @@ test('an overturned car will not drive, you can get out, and you can heave it ba
   run(o, 90, { z: -1 });
   assert.ok(Math.hypot(o.c.x - at.x, o.c.z - at.z) < .05, 'it drove on its side');
   assert.ok(o.g.act('exit'));
-  run(o, 60);
-  assert.equal(o.p.car, null);
+  run(o, 100);
+  /* crawls out and gets up: 2.6 s */ assert.equal(o.p.car, null);
   const list = o.g.actions();
   assert.ok(!list.some((a) => a.id === 'car:van'), 'not while it lies there');
   assert.ok(list.some((a) => a.id === 'right:van' && a.hold));

@@ -20,8 +20,8 @@ function mount(id) {
   }
   Object.assign(s.player, { x: c.x + 1.2, z: c.z + .8, car: null });
   assert.ok(g.act(`car:${id}`) !== false, `cannot get on ${id}`);
-  for (let i = 0; i < 150 && s.player.board; i++) g.update(T, {});
-  assert.equal(s.player.car, id);
+  for (let i = 0; i < 300 && (s.player.approach || s.player.board); i++) g.update(T, {});
+  /* walks to it first if it is not within reach */ assert.equal(s.player.car, id);
   assert.equal(s.player.board, null);
   return { g, s, c };
 }
@@ -36,8 +36,13 @@ test('six kinds of two-wheeler are parked about town, and the town bicycles are 
     g.state.player.car = null;
     const a = g.actions().find((x) => x.id === `car:${c.id}`);
     assert.ok(a, `no way onto ${c.id}`);
-    assert.equal(!!a.crime, !PEDAL.has(kindOf(c)), `${c.id} (${kindOf(c)}): ${a.label}`);
+    assert.equal(!!a.crime, !PEDAL.has(kindOf(c)) || !!c.owner, `${c.id} (${kindOf(c)}): ${a.label}`);
   }
+  assert.ok(two.filter((c) => PEDAL.has(kindOf(c)) && !c.owner).length >= 3, 'town bicycles free to ride');
+  assert.ok(
+    two.some((c) => PEDAL.has(kindOf(c)) && c.owner),
+    "and somebody's own, which is theft to take",
+  );
   assert.ok(
     g.state.traffic.some((c) => TWO.has(kindOf(c))),
     'none in traffic',

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/core/game.js';
+import { openFloor } from '../src/core/halls.js';
 import { BUILDINGS, NODES, VENUES, collide, groundAt, inWall, roomAt, route, walled } from '../src/core/city.js';
 import { CARDS, GATE, PRIZE, TRIALS, medalOf, sideWork, venueDoor } from '../src/core/outings.js';
 import { ROOMS } from '../src/core/rooms.js';
@@ -242,7 +243,7 @@ test('the east has people of its own: they work there, some run, and nobody gets
         if (held[w.id] >= 2) stuck ??= `${w.id} at ${w.x.toFixed(0)},${w.z.toFixed(0)}`;
         was[w.id] = { x: w.x, z: w.z };
       }
-    if (k % 60 === 0) for (const w of s.walkers) if (!w.inside) assert.ok(!inWall(w, .1), `${w.id} in a wall`);
+    if (k % 60 === 0) for (const w of s.walkers) if (!w.inside) assert.ok(!inWall(w, .1) || openFloor(w), `${w.id} in a wall`);
   }
   assert.equal(stuck, null);
   assert.ok(seen.size >= COUNT - OLD - 3, `${seen.size} out and about in the east`);
@@ -262,7 +263,7 @@ test('a game saved before all this loads, with the new people in it', () => {
   for (const k of ['custom', 'cards', 'best', 'trial', 'side', 'flat']) delete old[k];
   const n = new Game(5, old);
   quiet(n, 60);
-  assert.equal(n.state.walkers.length, COUNT);
+  assert.equal(n.state.walkers.filter((w) => !w.local).length, COUNT);
   assert.ok(groundAt(1, 1) >= 0 && BUILDINGS.length > 100);
 });
 test('behind a garden fence, people find the way out instead of walking on the spot against it', () => {

@@ -19,6 +19,11 @@ const controls = (k) => [
   [k('map'), 'Map'],
   [k('auto'), 'Walk to the marker by yourself'],
   [k('view'), 'Camera near or far'],
+  [k('horn'), 'Horn'],
+  [`${k('sigl')} ${k('sigr')} ${k('hazard')}`, 'Indicate left or right, hazard lights (they cancel as the wheel comes back)'],
+  [k('bag'), 'Eat, drink or bandage: the best of what is in your pockets'],
+  [k('torch'), 'Torch on or off, once you have one'],
+  [k('brolly'), 'Umbrella: use it when it rains, or leave it closed, once you have one'],
   ['Esc', 'Pause'],
 ];
 const KEYS = {
@@ -36,6 +41,12 @@ const KEYS = {
   lookl: 'Turn left',
   lookr: 'Turn right',
   horn: 'Horn',
+  sigl: 'Indicate left',
+  sigr: 'Indicate right',
+  hazard: 'Hazard lights',
+  bag: 'Use your pockets',
+  torch: 'Torch',
+  brolly: 'Umbrella',
 };
 const OPTIONS = [
   ['', 'Sound'],

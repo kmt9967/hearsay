@@ -47,7 +47,7 @@ export function nearby(x, z, r) {
   const out = new Set();
   for (let i = Math.floor((x - r) / SIZE); i <= Math.floor((x + r) / SIZE); i++)
     for (let j = Math.floor((z - r) / SIZE); j <= Math.floor((z + r) / SIZE); j++)
-      for (const o of grid.get(key(i, j)) ?? []) out.add(o);
+      for (const o of grid.get(key(i, j)) ?? []) if (!o.off) out.add(o); /* off: knocked down (fixtures.js) */
   return out;
 }
 

@@ -33,16 +33,45 @@ export class Shop {
     this.el.hidden = true;
     this.app.view.people.chair = null;
     this.app.view.facing = false;
+    this.leaving = false;
+    if (this.kind === 'booth') {
+      this.app.view.booths.drop();
+      if (p.booth) {
+        p.booth.phase = 'out';
+        p.booth.t = 0;
+      }
+    }
   }
-  /** Shows an item on you without buying it. */
+  /** Shows an item on you without buying it: at once, or in a changing booth, behind the curtain. */
   try(key) {
     const p = this.app.game.state.player,
       it = ITEM[key];
-    Object.assign(p.wear, it.set ?? { [it.kind]: it.id });
-    p.coat = p.wear.coat;
-    p.hat = p.wear.hat === 'none' ? null : p.wear.hat;
     this.pick = key;
+    this.behind(() => {
+      Object.assign(p.wear, it.set ?? { [it.kind]: it.id });
+      p.coat = p.wear.coat;
+      p.hat = p.wear.hat === 'none' ? null : p.wear.hat;
+    });
     this.draw();
+  }
+  behind(then) {
+    if (this.kind !== 'booth') {
+      then();
+      return;
+    }
+    this.app.sound.play('curtain');
+    this.app.view.booths.change(then);
+  }
+  /** Done here. In a booth, whatever is not yours comes off behind the curtain first. */
+  leave() {
+    const w = this.app.game.state.player.wear,
+      own = Object.keys(this.saved.wear).every((k) => w[k] === this.saved.wear[k]);
+    if (this.kind !== 'booth' || own || this.leaving) {
+      this.app.mode('play');
+      return;
+    }
+    this.leaving = true;
+    this.behind(() => this.app.mode('play'));
   }
   buy(key) {
     const g = this.app.game,
@@ -169,7 +198,7 @@ export class Shop {
       price = it && !mine ? it.price : 0;
     fill(
       this.el,
-      h('header', {}, h('h2', {}, home ? 'Your wardrobe' : 'SHOP'), money),
+      h('header', {}, h('h2', {}, home ? 'Your wardrobe' : this.kind === 'booth' ? 'Changing booth' : 'SHOP'), money),
       tabs,
       h(
         'ol',
@@ -192,7 +221,11 @@ export class Shop {
                     : `Buy for ${price}`,
             )
           : h('span', { class: 'hint' }, 'Pick something to try it on.'),
-        h('button', { onclick: () => this.app.mode('play') }, home ? 'Shut the wardrobe' : 'Leave the counter'),
+        h(
+          'button',
+          { onclick: () => this.leave() },
+          home ? 'Shut the wardrobe' : this.kind === 'booth' ? 'Step out' : 'Leave the counter',
+        ),
       ),
       it?.kind === 'coat' || it?.kind === 'hat' || it?.kind === 'outfit'
         ? h('p', { class: 'hint' }, 'People describe you by your coat and hat. A new one makes old stories fit you less.')

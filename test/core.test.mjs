@@ -6,9 +6,11 @@ import { CAST, JURORS, SUSPECTS } from '../src/core/cast.js';
 import { BUILDINGS, DOORS, collide, inWall, route, sees } from '../src/core/city.js';
 import { Rng, dist } from '../src/core/rng.js';
 import { NAMES, COATS, gossip, opinion, pointsAtPlayer, verdict, witness } from '../src/core/mind.js';
-import { WARDENS, heatOf } from '../src/core/law.js';
+import { WARDENS, caught, heatOf } from '../src/core/law.js';
 import { choose, options } from '../src/core/talk.js';
 import { recall, remember, scheme, sendWord, wordTargets } from '../src/core/will.js';
+import { availableParallelism } from 'node:os';
+import { Worker } from 'node:worker_threads';
 import { Bot } from '../tools/bots.mjs';
 import { BIND, codeOf, keymap, keyName, rebind } from '../src/input.js';
 import { readFileSync } from 'node:fs';
@@ -164,6 +166,23 @@ test('a fine settles the matter with the wardens but not with the neighbours', (
   assert.equal(heatOf(g.state, 'w1', g.look()).heat, 0);
   assert.ok(Object.values(g.state.minds.nell.beliefs).some((b) => b.kind === 'knock' && !b.settled));
 });
+test('an arrest ends whatever you were in the middle of: a bench, a room, getting into a car', () => {
+  for (const doing of [
+    { sitting: { bench: { x: 60, z: 60, a: 0 }, t: 1 } },
+    { room: 'cafe' },
+    { board: { t: .2, len: 3 }, car: 'van' },
+  ]) {
+    const g = new Game(3),
+      s = g.state;
+    Object.assign(s.player, { x: 60, z: 60 }, doing);
+    caught(g, 'w1');
+    const p = s.player;
+    assert.ok(Math.hypot(p.x - DOORS.warden.x, p.z - DOORS.warden.z) < .1);
+    for (const k of ['sitting', 'room', 'board', 'car', 'fuel', 'move']) assert.equal(p[k] ?? null, null, `still ${k}`);
+    for (let k = 0; k < 60; k++) g.step(1 / 30, {});
+    assert.ok(Math.hypot(p.x - DOORS.warden.x, p.z - DOORS.warden.z) < 1.5, 'left the wardens at once');
+  }
+});
 test('the trial always happens, whatever the player does', () => {
   for (const seed of [1, 2, 3]) {
     const g = new Game(seed);
@@ -192,17 +211,37 @@ test('a car cannot drive through walls or into the sea', () => {
     assert.ok(c.x > 0 && c.x < 320 && c.z > 0 && c.z < 290);
   }
 });
-test('every game can be won: the all-round bot wins some, the idle player none', () => {
+/** Plays a list of [seed, style] games on a few threads at once; each game is the same as if it were played alone. */
+const games = (list, threads = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)))) =>
+  new Promise((done, fail) => {
+    const out = [];
+    let next = 0,
+      left = list.length;
+    for (let i = 0; i < threads; i++) {
+      const w = new Worker(new URL('./bot-worker.mjs', import.meta.url)),
+        give = () =>
+          next < list.length ? w.postMessage({ k: next, seed: list[next][0], style: list[next++][1] }) : w.terminate();
+      w.on('error', fail);
+      w.on('message', (r) => {
+        out[r.k] = r;
+        give();
+        if (!--left) done(out);
+      });
+      give();
+    }
+  });
+test('every game can be won: the all-round bot wins some, the idle player none', async () => {
   // The all-round bot finds proof, shows it, lets the paper carry it and speaks on Lantern Night, as a person would. It wins about
   // five games in sixteen (4/16 at 5697f3e, 5/16 at 2.2.0-dev rooms). The detective alone, with no speech and no paper, won only 2 of
   // 32 even then, so a test on it passed or failed by chance whenever a change moved anyone's footsteps.
-  const win = Array.from({ length: 16 }, (_, k) => new Bot((k + 3) * 7919, 'both').play());
+  const win = await games([...Array.from({ length: 16 }, (_, k) => [(k + 3) * 7919, 'both']), [7919, 'idle']]),
+    idle = win.pop();
   assert.ok(
     win.some((r) => r.how === 'justice'),
     JSON.stringify(win.map((r) => r.how)),
   );
   assert.ok(win.every((r) => r.how !== 'stuck' && r.stuck < 5));
-  assert.equal(new Bot(7919, 'idle').play().how, 'exiled');
+  assert.equal(idle.how, 'exiled');
 });
 test('each suspect is sometimes guilty', () => {
   const seen = new Set();
@@ -382,8 +421,8 @@ test('keys can be moved, swapped and put back', () => {
     was = keymap(o);
   assert.equal(was.KeyE, 'act');
   assert.equal(was.ShiftRight, 'run');
-  assert.equal(rebind(o, 'act', 'KeyF'), true);
-  assert.equal(keymap(o).KeyF, 'act');
+  assert.equal(rebind(o, 'act', 'KeyG'), true);
+  assert.equal(keymap(o).KeyG, 'act');
   assert.equal(keymap(o).KeyE, undefined);
   assert.equal(keymap(o).Enter, 'act');
   rebind(o, 'up', 'KeyS');
@@ -394,6 +433,12 @@ test('keys can be moved, swapped and put back', () => {
   for (const name of Object.keys(BIND)) assert.equal(Object.values(keymap(o)).includes(name), true);
   o.keys = {};
   assert.deepEqual(keymap(o), was);
+  const old = { keys: { act: 'KeyF', view: 'KeyL' } },
+    now = keymap(old);
+  assert.equal(now.KeyF, 'act', 'a key moved in an earlier version stays where it was put');
+  assert.equal(now.KeyL, 'view');
+  for (const name of Object.keys(BIND)) assert.ok(Object.values(now).includes(name), `${name} has no key`);
+  assert.equal(new Set(Object.keys(BIND).map((n) => codeOf(old, n))).size, Object.keys(BIND).length, 'one key, one action');
   assert.deepEqual(['KeyE', 'ShiftLeft', 'ShiftRight', 'Space', 'BracketLeft'].map(keyName), [
     'E',
     'Shift',
@@ -496,12 +541,20 @@ test('passing cars keep moving, and cars at the kerb can be taken', () => {
   let still = 0,
     n = 0;
   const run = {},
-    worst = {};
+    worst = {},
+    away = {};
   g.state.player.hidden = true;
   for (let k = 0; k < 6000; k++) {
     g.update(.1, {});
     g.drain();
     for (const c of g.state.traffic) {
+      if (c.fill?.phase === 'fill' && c.park?.out) {
+        run[c.id] = 0;
+        away[c.id] = (away[c.id] ?? 0) + .1;
+        assert.ok(away[c.id] < 200, `${c.id} never leaves the pump or the car park`);
+        continue;
+      }
+      /* parked, with its driver out of it */ away[c.id] = 0;
       n++;
       if (Math.abs(c.v) < .3) {
         still++;
@@ -519,5 +572,30 @@ test('passing cars keep moving, and cars at the kerb can be taken', () => {
   const c = g.state.cars.find((q) => q.id === 'p0');
   Object.assign(g.state.player, { hidden: false, x: c.x + 2, z: c.z, car: null });
   assert.ok(g.act('car:p0'));
-  assert.equal(g.state.player.car, 'p0');
+  for (let k = 0; k < 150 && g.state.player.car !== 'p0'; k++) g.update(.1, {});
+  /* round to its door first */ assert.equal(g.state.player.car, 'p0');
+});
+
+test('dragging a driver out: people describe your coat, and know you in the stolen car as well', async () => {
+  const { witness, pointsAtPlayer: knows } = await import('../src/core/mind.js'),
+    g = new Game(5),
+    s = g.state,
+    p = s.player,
+    car = s.cars.find((c) => c.paint),
+    n = s.npcs.odile;
+  Object.assign(p, { x: 372, z: 152, car: car.id });
+  Object.assign(car, { x: 372, z: 152 });
+  Object.assign(n, { x: 372, z: 162, inside: false, riding: null });
+  for (const kind of ['theft', 'shove']) {
+    const { fact } = witness(g, kind, p, { victim: 'odile' }),
+      b = s.minds.odile.beliefs[fact.id];
+    assert.deepEqual([b.paint, b.coat, b.ride, b.who], [null, p.coat, car.paint, null], kind);
+    const at = (coat, paint) => knows(b, { coat, hat: p.hat ?? null, paint });
+    assert.equal(at(p.coat, car.paint), .8);
+    assert.equal(at(p.coat, car.paint === 'teal' ? 'plum' : 'teal'), 0);
+    assert.equal(at(p.coat, null), .5);
+    assert.equal(at('mustard', null), 0);
+  }
+  const { fact } = witness(g, 'redlight', p, { victim: 'odile' });
+  assert.deepEqual([s.minds.odile.beliefs[fact.id].paint, s.minds.odile.beliefs[fact.id].coat], [car.paint, null]);
 });

@@ -8,6 +8,7 @@ import { Mesh, Panes } from '../src/render/mesh.js';
 import { NX, NZ, SHORE } from '../src/core/city.js';
 import { country, northWall } from '../src/render/country.js';
 import { FOREST, landAt } from '../src/core/land.js';
+import { RAFT } from '../src/core/bay.js';
 
 export function gather() {
   const out = [];
@@ -29,6 +30,7 @@ export function gather() {
     cz = SHORE - 4.6; // the quay crane stands on four legs; you walk between them
   for (const a of [-1.6, 1.6])
     for (const b of [-1.6, 1.6]) out.push({ kind: 'crane', x: cx + a, z: cz + b, a: 0, w: .32, d: .26, top: 1.9 });
+  out.push({ kind: 'raft', x: RAFT.x, z: RAFT.z, a: 0, w: RAFT.w, d: RAFT.d, top: RAFT.top }); // the bathing raft; last, so that nothing else changes its number
   const n = (v) => Math.round(v * 100) / 100;
   return out.map((o) =>
     o.r !== undefined ? [o.kind, n(o.x), n(o.z), n(o.r), n(o.top)] : [o.kind, n(o.x), n(o.z), n(o.top), n(o.a), n(o.w), n(o.d)],

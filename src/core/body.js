@@ -2,9 +2,14 @@
 // tumbling after a bad fall or a jump from a moving car until you stop and get back up. Plain arithmetic on the fixed game
 // step: the same keys give the same result every time, and none of it uses the story's dice.
 // How it looks (the stride in the air, bent knees, the roll, the limp body) is the renderer's business: it reads p.move.
+import { depthAt, RAFT, STAND, SWIM } from './bay.js';
 import { collide, groundAt } from './city.js';
+import { homeAt } from './homes.js';
+import { stepAt } from './steps.js';
 import { floorAt, nearby, overlap } from './solids.js';
 
+/** How wide you are between the furniture and through the doors of a house. */
+export const INDOORS = .3;
 export const GRAVITY = 15,
   R = .45,
   STEP_UP = .25,
@@ -27,12 +32,20 @@ function travel(game, p, dt, grounded) {
   const n = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * dt) / .2));
   let worst = 0;
   for (let k = 0; k < n; k++) {
-    const x = p.x + (p.vx * dt) / n,
+    const from = homeAt(p.x, p.z),
+      g0 = groundAt(p.x, p.z),
+      x = p.x + (p.vx * dt) / n,
       z = p.z + (p.vz * dt) / n;
     p.x = x;
     p.z = z;
-    collide(p, R, feet(p) + (grounded ? STEP_UP : 0));
-    for (const c of [...game.state.cars, ...game.state.traffic]) game.bodyOut(p, R, c);
+    const wide = from ? INDOORS : R;
+    collide(p, wide, (homeAt(x, z) === from ? feet(p) : g0 + p.h) + (grounded ? STEP_UP : 0));
+    if (!from) for (const c of [...game.state.cars, ...game.state.traffic]) game.bodyOut(p, R, c);
+    if (homeAt(p.x, p.z) !== from)
+      p.h = Math.max(
+        0,
+        p.h + g0 - groundAt(p.x, p.z),
+      ); /* over the threshold: the porch is a thing you stand on, the floor behind it is ground */
     const dx = p.x - x,
       dz = p.z - z,
       d = Math.hypot(dx, dz);
@@ -60,6 +73,11 @@ export function hurt(game, p, n) {
 
 /** On the ground again after falling this fast. What follows depends on how hard, and how fast you were going. */
 function land(game, p, vi) {
+  if (p.h < .3 && depthAt(p.x, p.z) > .9) {
+    p.vy = 0;
+    game.emit('plunge', { v: vi, x: p.x, z: p.z });
+    return;
+  } // water takes a fall
   const hs = Math.hypot(p.vx, p.vz);
   p.vy = 0;
   if (vi < 5.6) return game.emit('land', { hard: 0 }); // an ordinary jump
@@ -163,15 +181,22 @@ export function onFoot(game, dt, { x = 0, z = 0, run = false, jump = false }) {
   game.jumping = jump;
   if (p.hp < 100 && s.t - (p.hurtAt ?? -1e9) > 20) p.hp = Math.min(100, p.hp + dt * .25); // heals slowly once you have been left alone a while
   if (p.move) return moving(game, p, dt, { x, z });
+  const deep = depthAt(p.x, p.z),
+    wade = p.h < .3 ? Math.min(1, deep / 1.1) : 0;
+  if (inSea(game, p, deep) && p.h < .3) return swim(game, p, dt, { x, z, run, pressed });
   const m = Math.hypot(x, z),
     air = airborne(p),
     running = run && m > .1 && p.wind > 0;
   p.wind = clamp(p.wind + dt * (running ? -0.11 : 0.16), 0, 1);
-  const top = (running ? (p.wind > 0.02 ? 6.6 : 4) : 3.9) * (p.hp < 30 ? .75 : 1),
-    k = Math.min(1, dt * (air ? 1.1 : 12)); // in the air you keep the speed you left the ground with
+  const top =
+      (running ? (p.wind > 0.02 ? 6.6 : 4) : 3.9) *
+      (p.hp < 30 ? .75 : 1) *
+      (!air && p.lv > .2 && stepAt(p.x, p.z, p.lv) ? .36 : 1) *
+      (1 - .6 * wade),
+    /* stairs take longer, and so does water about your legs */ k = Math.min(1, dt * (air ? 1.1 : 12)); // in the air you keep the speed you left the ground with
   p.vx += ((m ? x / Math.max(1, m) : 0) * top - p.vx) * k * (air && !m ? 0 : 1);
   p.vz += ((m ? z / Math.max(1, m) : 0) * top - p.vz) * k * (air && !m ? 0 : 1);
-  if (pressed && !air) {
+  if (pressed && !air && wade < .75) {
     const len = Math.hypot(p.vx, p.vz),
       dx = m > .1 ? x / m : len > .5 ? p.vx / len : Math.sin(p.a),
       dz = m > .1 ? z / m : len > .5 ? p.vz / len : Math.cos(p.a);
@@ -189,7 +214,82 @@ export function onFoot(game, dt, { x = 0, z = 0, run = false, jump = false }) {
   if (m > .1) p.a = turnTo(p.a, Math.atan2(x, z), dt * (air ? 2.5 : 12));
   s.stats.walked += Math.hypot(p.vx, p.vz) * dt;
   travel(game, p, dt, !air);
+  if (full(p) && depthAt(p.x, p.z) > .95) {
+    const z0 = p.z;
+    p.z -= (depthAt(p.x, p.z) - .95) / .0957;
+    p.vz = Math.min(0, p.vz);
+    if (z0 - p.z > 1e-4 && s.t - (s.flags.armsAt ?? -99) > 30) {
+      s.flags.armsAt = s.t;
+      game.emit('armsFull', {});
+    }
+  } // you wade no deeper with your arms full
   vertical(game, p, dt);
+}
+
+// ---- In the sea. ----
+/** Something in your hands that you will not let go of. */
+export const full = (p) => !!(p.cargo || p.basket || p.tray || p.can > 0);
+/** Swimming or not: out of your depth, or not yet back in it. Also keeps the time you were last in the water, for how you look and what people say. */
+function inSea(game, p, deep) {
+  if (deep > .45 && p.h < .3) {
+    p.dunk = Math.max(p.dunk ?? 0, Math.min(1, deep / 1.2));
+    p.seaAt = game.state.t;
+  } else if (deep < .12 && p.dunk > .5) {
+    p.soakedAt = game.state.t;
+    p.dunk = 0;
+    game.emit('ashore', {});
+  } // out again: it runs off you
+  const was = !!p.swim;
+  if (p.h < .3) p.swim = deep > (was ? STAND : SWIM) && !full(p);
+  if (p.swim && !was) {
+    if (p.vy < -1) game.emit('plunge', { v: -p.vy, x: p.x, z: p.z });
+    game.emit('swim', {});
+  }
+  return p.swim;
+}
+/** One step in water too deep to stand in. Slowly you keep your head up; with the run key you strike out, for as long as your breath holds. */
+function swim(game, p, dt, { x, z, run, pressed }) {
+  const s = game.state,
+    m = Math.hypot(x, z),
+    fast = run && m > .1 && p.wind > 0,
+    sea = game.weather().sea ?? .2;
+  p.wind = clamp(p.wind + dt * (fast ? -.07 : m > .1 ? .05 : .1), 0, 1);
+  p.stroke = fast;
+  if (pressed && upRaft(game, p)) return;
+  const top = fast ? 2 : 1.15,
+    k = Math.min(1, dt * 2.6),
+    n = Math.max(1, m);
+  p.vx += ((m ? x / n : 0) * top - p.vx) * k;
+  p.vz += ((m ? z / n : 0) * top - .5 * Math.max(0, sea - .45) - p.vz) * k; // a heavy sea sets towards the beach
+  if (m > .1) p.a = turnTo(p.a, Math.atan2(x, z), dt * 3.2);
+  s.stats.swum = (s.stats.swum ?? 0) + Math.hypot(p.vx, p.vz) * dt;
+  travel(game, p, dt, false);
+  p.h = 0;
+  p.vy = 0;
+  inSea(game, p, depthAt(p.x, p.z));
+}
+/** Close enough to the raft to get hold of it: its nearest edge, or null. */
+export function raftEdge(p) {
+  const dx = clamp(p.x, RAFT.x - RAFT.w, RAFT.x + RAFT.w),
+    dz = clamp(p.z, RAFT.z - RAFT.d, RAFT.z + RAFT.d),
+    d = Math.hypot(p.x - dx, p.z - dz);
+  if (d > 1.1) return null;
+  return {
+    x: clamp(p.x, RAFT.x - RAFT.w + .5, RAFT.x + RAFT.w - .5),
+    z: clamp(p.z, RAFT.z - RAFT.d + .5, RAFT.z + RAFT.d - .5),
+  };
+}
+/** Up out of the water onto the raft. */
+export function upRaft(game, p) {
+  const to = p.swim && raftEdge(p);
+  if (!to) return false;
+  const h = RAFT.top - groundAt(to.x, to.z);
+  p.a = Math.atan2(to.x - p.x, to.z - p.z);
+  p.swim = false;
+  p.move = { kind: 'climb', wet: true, t: 0, len: 1.25, from: { x: p.x, z: p.z, h: 0 }, to: { ...to, h }, top: h, speed: 0 };
+  p.soakedAt = game.state.t;
+  game.emit('climb', {});
+  return true;
 }
 
 /** Gravity, falling off edges, stepping up onto low things, and landing. */

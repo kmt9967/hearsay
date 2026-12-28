@@ -109,7 +109,7 @@ body[data-mode="talk"] :is(#prompts, #task, #tail) {
 #stand,
 #task,
 #tail {
-  background: rgb(15 24 48 / 0.74);
+  background: rgb(15 24 48 / 0.88);
   box-shadow: 0 0.1rem 1rem rgb(0 0 0 / 0.25);
   border-radius: 0.7rem;
   padding: 0.7rem 0.9rem;
@@ -460,10 +460,18 @@ body.chased #hud::after {
   color: #1d2233;
   border-radius: 0.8rem;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template: auto 1fr / minmax(0, 1fr);
   overflow: hidden;
   animation: rise 0.2s ease-out;
 }
+@media (max-width: 640px) {
+  #tabs {
+    flex-wrap: wrap;
+  }
+  #tabs button {
+    padding: 0.4rem 0.6rem;
+  }
+} /* an upright phone: the tabs take a second row, or they push the page and the way out off the screen */
 #tabs {
   display: flex;
   background: var(--ink);
@@ -723,6 +731,22 @@ section {
 .places {
   display: grid;
   gap: 0.3rem;
+}
+.places .cars {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+}
+.places .cars h3 {
+  margin: 0.2rem 0;
+}
+.places .cars b,
+.places .cars small {
+  display: block;
+}
+.places .cars small {
+  opacity: 0.8;
+  font-weight: 400;
 }
 .places .plain {
   margin: 0;
@@ -1143,7 +1167,7 @@ html.touch body {
   text-shadow: 0 1px 2px #000;
   padding: 0;
 }
-#touch .tb.down {
+#touch .tb.held {
   background: rgba(255, 196, 92, 0.62);
   border-color: #ffd58a;
 }
@@ -1434,6 +1458,9 @@ html.touch #hud {
   opacity: 0.75;
   font-size: 0.9rem;
 }
+body[data-mode="shop"] :is(#prompts, #stand) {
+  visibility: hidden;
+} /* the panel stands where they are */
 html.touch #shop {
   width: min(26rem, 52vw);
   top: max(0.6rem, env(safe-area-inset-top));
@@ -1472,6 +1499,114 @@ html.touch #shop {
 #speed em.bad {
   color: var(--bad);
 }
+/* the rev counter (render/gearbox.js): a bar with the red line marked, and the gear beside it; the arrows flash with the car's indicators */
+#speed {
+  grid-template-columns: auto auto auto auto;
+}
+#speed em {
+  grid-column: 1 / -1;
+}
+#speed .sig {
+  position: relative;
+  width: 0.9rem;
+  height: 0.9rem;
+  align-self: center;
+}
+#speed .sig::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(255 255 255 / 0.16);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+#speed .sig.r::before {
+  clip-path: polygon(100% 50%, 0 0, 0 100%);
+}
+#speed .sig.on::before {
+  background: #5fe07a;
+}
+#speed.two .sig,
+#speed.pedal #revs,
+#speed.pedal #gear {
+  visibility: hidden;
+}
+#revs {
+  grid-column: 1 / 4;
+  height: 0.32rem;
+  margin: 0.3rem 0 0.1rem;
+  border-radius: 0.2rem;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.14) 86%, rgb(230 70 60 / 0.45) 86%);
+  overflow: hidden;
+}
+#revs s {
+  display: block;
+  height: 100%;
+  background: #e9dcc0;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+#revs.hot s {
+  background: #ec6a4f;
+}
+/* petrol: empty to full, red and winking when it is time to find a pump */
+#fuel {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  font: 700 0.62rem/1 var(--head);
+  opacity: 0.9;
+}
+#fuel p {
+  flex: 1;
+  margin: 0;
+  height: 0.32rem;
+  border-radius: 0.2rem;
+  background: rgb(255 255 255 / 0.14);
+  overflow: hidden;
+}
+#fuel s {
+  display: block;
+  height: 100%;
+  background: #d9a441;
+  transform-origin: left;
+}
+#fuel.low {
+  color: #ec6a4f;
+}
+#fuel.low s {
+  background: #ec6a4f;
+}
+#fuel.low span:first-child {
+  animation: low 1.2s steps(2, jump-none) infinite;
+}
+@keyframes low {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+#speed.pedal #fuel {
+  display: none;
+}
+#gear {
+  font: 700 0.95rem/1 var(--head);
+  align-self: end;
+  text-align: center;
+  min-width: 1.2ch;
+}
+html.touch #speed .sig {
+  pointer-events: auto;
+  width: 3.8rem;
+  height: 3.8rem;
+  margin: -1.4rem -1.2rem;
+}
+html.touch #speed .sig::before {
+  inset: 1.35rem 1.25rem;
+} /* tap an arrow to indicate: a thumb-sized target round a small arrow */
 #where {
   position: absolute;
   left: 50%;

@@ -2,6 +2,8 @@
 // (farmhouses, barns, a silo, fenced paddocks), the lookout with its rail and telescope, two cabins in the woods, and the wall
 // along the top of the town with gaps where the roads go through. Heights come from core/land.js, as the rules take them.
 // Whatever stands in the way is marked with m.hold(), so tools/solids.mjs makes it solid in the rules too.
+import { bales, rural } from './farm.js';
+import { Rng } from '../core/rng.js';
 import { RIDGE, ROAD_W, BRIDGE, RURAL, PADDOCKS, LOOKOUT, CREEK, landAt, hills, padY, WILD } from '../core/land.js';
 import { WIDTH, SHORE } from '../core/city.js';
 import { shade } from './mesh.js';
@@ -130,93 +132,6 @@ export function creekWater(m) {
   }
 }
 
-/** A building in the country: walls, a pitched roof, a door and windows. Barns are red with big doors, the silo is round. */
-function rural(m, g, r, far) {
-  const [x0, z0, x1, z1, h, kind] = r,
-    base = padY(r),
-    cx = (x0 + x1) / 2,
-    cz = (z0 + z1) / 2;
-  if (kind === 'silo') {
-    m.turned(
-      cx,
-      cz,
-      [
-        [3, base - 1],
-        [3, base + h],
-        [2.6, base + h + 1.2],
-        [0, base + h + 2],
-      ],
-      'metal',
-      '#c8ccc8',
-      far ? 10 : 20,
-    );
-    return;
-  }
-  const tint = { farmhouse: '#f2ead8', barn: '#a8382a', cabin: '#8a6a4a' }[kind],
-    wall = kind === 'farmhouse' ? 'planks' : kind === 'barn' ? 'planks' : 'bark',
-    roof = kind === 'barn' ? 'metal' : 'slate',
-    top = base + h,
-    ridge = top + (z1 - z0) * .45;
-  m.box(x0, base - 1, z0, x1, top, z1, wall, tint);
-  for (const [a, b] of [
-    [z0 - .4, cz],
-    [z1 + .4, cz],
-  ])
-    m.quad(
-      [x0 - .4, top - .1, a],
-      [x1 + .4, top - .1, a],
-      [x1 + .4, ridge, b],
-      [x0 - .4, ridge, b],
-      roof,
-      kind === 'barn' ? '#7a7e7c' : '#8a929a',
-    );
-  for (const x of [x0, x1]) m.tri([x, top, z0], [x, top, z1], [x, ridge - .1, cz], wall, tint);
-  if (far) return;
-  const front = z1 + .03;
-  if (kind === 'barn') {
-    m.quad(
-      [cx - 2.6, base, front],
-      [cx + 2.6, base, front],
-      [cx + 2.6, base + 4.2, front],
-      [cx - 2.6, base + 4.2, front],
-      'planks',
-      '#7a2a20',
-    );
-    for (const d of [
-      [cx - 2.6, base, cx + 2.6, base + 4.2],
-      [cx - 2.6, base + 4.2, cx + 2.6, base],
-    ])
-      m.bar([d[0], d[1], front + .02], [d[2], d[3], front + .02], .14, 'planks', WHITE);
-  } else {
-    m.quad(
-      [cx - .6, base, front],
-      [cx + .6, base, front],
-      [cx + .6, base + 2.2, front],
-      [cx - .6, base + 2.2, front],
-      'paint',
-      '#3a2c22',
-    );
-    for (const u of [-2.6, 2.6])
-      g.quad(
-        [cx + u - .6, base + 1, front],
-        [cx + u + .6, base + 1, front],
-        [cx + u + .6, base + 2.3, front],
-        [cx + u - .6, base + 2.3, front],
-        0,
-        1,
-        0,
-        x0 * .013 + u,
-      );
-  }
-  if (kind === 'farmhouse') {
-    m.box(x0 - .2, base, z1, x1 + .2, base + .3, z1 + 2.4, 'planks', '#c8b498');
-    for (const x of [x0 + .2, x1 - .2, cx - 2, cx + 2])
-      m.box(x - .08, base + .3, z1 + 2.2, x + .08, top - .3, z1 + 2.36, 'paint', WHITE);
-    m.box(x0 - .3, top - .4, z1, x1 + .3, top - .25, z1 + 2.5, 'slate', '#8a929a');
-    m.box(x1 - 3, top - 1, cz - .5, x1 - 2, ridge + 1.2, cz + .5, 'brick', '#c9a898');
-  }
-}
-
 /** Fences round the paddocks of each farm: split rails on posts. */
 function paddock(m, x0, z0, x1, z1, gate, far) {
   const run = (ax, az, bx, bz) => {
@@ -328,6 +243,7 @@ export function country(m, g, far) {
   lookout(m, far);
   for (const r of RURAL) m.hold(r[5], (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0, () => rural(m, g, r, far));
   for (const [x0, z0, x1, z1, gx, gz] of PADDOCKS) paddock(m, x0, z0, x1, z1, [gx, gz], far);
+  if (!far) for (const [k, p] of PADDOCKS.entries()) bales(m, p, 7 - k * 2, new Rng(71 + k));
 }
 /** The wall along the top of the town, waist high, with gaps where Middle Street and Seaview Avenue run up into the hills. */
 export function northWall(m) {
