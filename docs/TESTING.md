@@ -11,10 +11,24 @@ Everything on this page was done by software unless it says otherwise. The test 
 | The release build in desktop Chrome with real key presses, served from the laptop | 58 of 58 checks pass, no errors in the console | `node test/browser.mjs` |
 | The same on an emulated phone held sideways, played with touches | 16 of 16 checks pass, no page errors | `node test/mobile.mjs` |
 | Games saved by 2.2.0 | 118 of 118 carry on with everything people remember: 60 on foot, 58 at the wheel | two from 1.0.1 are kept in `test/saves` |
-| The published files | All 414 are checked against the build by checksum on every push | `node tools/same.mjs packed site` |
-| The published address | Checked once it is live; the result is added here after | `SITE=https://kmt9967.github.io/hearsay/ REST=20 node test/browser.mjs` |
+| The published files | All 414 were downloaded from the public address and match the build by checksum. GitHub built the same 414 from this source | `node tools/same.mjs packed site` |
+| The published address, in desktop Chrome with real key presses | 58 of 58 checks pass, no errors in the console | `SITE=https://kmt9967.github.io/hearsay/ REST=15 node test/browser.mjs` |
+| The published address, on an emulated phone | 16 of 16 checks pass, no page errors | the same with `test/mobile.mjs` |
+| Two games saved by 2.2.0, continued at the published address | Both carry on, one on foot and one at the wheel | |
 
-**Speed on the test laptop**, at 1920x1080 on Medium (drawn at 1224x688), held to 30 pictures a second: 28.4 on foot, 19.7 driving, 20.8 at night, on average, measured while the laptop was slowing itself down now and then. The town has far more in it than in 2.2.0; the two were not measured side by side for this release.
+GitHub's machines also ran the 432 rule tests on this source, from a clean copy: all pass.
+
+**Speed on the test laptop**, from the published address at 1920x1080 on Medium (drawn at 1224x688): 31.6 pictures a second on foot, 22.6 driving, 25.0 at night, on average. A first visit fetched about 15 MB and took 18 seconds to the title.
+
+**Beside 2.2.0**, the same saved game continued in the same street, both versions served from the laptop by turns:
+
+| | 2.2.0 | 2.3.0 |
+|---|---|---|
+| From opening the page to playing, three starts each | 11.5, 12.6 and 13.8 s | 9.2, 9.1 and 28.0 s |
+| Usual frame, two runs each | 33.4 and 49.9 ms | 33.4 and 33.4 ms |
+| Memory used by the game's code and data | 93 MB | 119 and 128 MB |
+
+The laptop's speed changes from minute to minute, so small differences mean nothing. The slow start is real: in five starts of 2.3.0 two took over 20 seconds, and none of the five of 2.2.0 did.
 
 **Not tested:** real phones; Firefox, Safari, macOS, Linux and gamepads; a playtest with outside players. Nobody has listened to the new voices, music and effects.
 

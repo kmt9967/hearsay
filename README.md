@@ -187,9 +187,9 @@ This repository is a clean copy of the released source. It has been developed in
 ## What we know is missing
 
 - **No real phone has been tested.** The touch controls were checked in Chrome's phone emulation only.
-- **Speed depends on your computer.** On our test laptop (Intel Core i5-8350U, UHD 620 graphics) the game runs at about 20 to 28 frames a second on Medium, held to 30; it is slower when the laptop is hot. Lower the picture quality under Options if it is slow.
-- **The first visit takes a while:** about 19 MB before you can play, and more as you meet people.
-- **A computer that slows itself down when hot starts slowly:** now and then 20 to 30 seconds on our laptop. The loading screen says so.
+- **Speed depends on your computer.** On our test laptop (Intel Core i5-8350U, UHD 620 graphics) the live game ran at 23 to 32 frames a second on Medium; it is slower when the laptop is hot. Lower the picture quality under Options if it is slow.
+- **The first visit takes a while:** about 15 MB before you can play, 18 seconds on our laptop, and more as you meet people.
+- **Some starts are slow.** On our laptop you are usually in the game in about 9 seconds once the files are there, but 2 of 5 starts took 21 to 28 seconds. We think the laptop slows itself down when hot, and are looking into it.
 - Most buildings are fronts only. At five big ones people go in and out by the door, but it stays shut for you.
 - **You cannot go into the townspeople's own homes,** only knock. Five of the eight open houses are lived in by passers-by.
 - **Small faults we know of in 2.3.0.** The text of the task panel can run over the marker's label at the top left. Some shop names are missing on the big map in a small window. In the water people keep their shoes on, and nobody but you swims. Guests clap without moving their hands. Once, in two browsers started together, walls and ground came up black; we have not seen it again and do not know the cause.
